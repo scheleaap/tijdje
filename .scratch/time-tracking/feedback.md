@@ -4,13 +4,11 @@ Running list of user feedback and known open points that aren't covered by a tic
 
 ## Open
 
-- **Other terminals unverified** (ADR-0001, ADR-0003): emoji rendering is only checked in Ptyxis, which ADR-0003 drops. Ghostty (now the main terminal), kitty, foot and Alacritty are still to be checked.
 - **Projects screen** (user note, ticket 09): a future "Projects" screen will let projects be defined. Until then, project suggestions come from the projects anywhere in the timesheet.
-- **Total balance performance** (review of ticket 02): the total balance is recalculated from the first recorded day for every visible row. Fine for now; may need caching after years of data.
 
 ## Done
 
-- **Scattered period type definitions** (review of ticket 20): adding a period type takes ~9 scattered edits (`Field`, `Field::ALL`, `Field::CHECKBOXES`, `Field::period_type`, the alt key, the emoji, the field geometry, the field text, `PERIOD_TYPE_NAMES`, the absence). One table per `PeriodType` would gather them. Planned in ticket 36.
+- **Scattered period type definitions** (review of ticket 20): adding a period type takes ~9 scattered edits (`Field`, `Field::ALL`, `Field::CHECKBOXES`, `Field::period_type`, the alt key, the emoji, the field geometry, the field text, `PERIOD_TYPE_NAMES`, the absence). One table per `PeriodType` would gather them. Done in ticket 36.
 - **Left panel border breaks when scrolling** (user bug report, 2026-11-20, after tickets 14/17): after scrolling the day list, the left panel's right border is missing on rows that scrolled in. Reproduced in a screen model (`tests/terminal_output.rs`) for terminals that advance two cells after an emoji with a variation selector (Ghostty, kitty, foot): ratatui writes the cell covered by 🏖️/⚠️ right after it without moving the cursor, when that cell held a separator line before, so the rest of the row shifts one cell right over the border. Fixed in `wide_symbols::draw` by skipping the covered cells; checked by hand in Ghostty.
 - **Drop panel focus**: planned in ticket 15.
 - **No "0h" for durations under an hour**: planned in ticket 22.
@@ -43,5 +41,7 @@ Running list of user feedback and known open points that aren't covered by a tic
 
 ## Rejected
 
+- **Other terminals unverified** (ADR-0001, ADR-0003): emoji rendering is only checked in Ptyxis, which ADR-0003 drops. Ghostty (now the main terminal), kitty, foot and Alacritty are still to be checked.
+- **Total balance performance** (review of ticket 02): the total balance is recalculated from the first recorded day for every visible row. Fine for now; may need caching after years of data.
 - **Tab for switching panels** (user idea, 2026-11-15, after ticket 03): with ←/→ moving between fields, Tab could switch panels instead.
 - **Repository history**: commit 73cad6f still mentions the employer in the README, and the prototype branch commit doesn't follow Conventional Commits.
