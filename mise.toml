@@ -1,5 +1,15 @@
 [tools]
 rust = { version = "1.99.1", components = ["rustfmt", "clippy"] }
 git-cliff = "2.14.2"
+"cargo:debtmap" = "0.24.1"
 node = "latest"
 "npm:skills" = "latest"
+
+[tasks.lint]
+description = "Run linting checks"
+run = [
+  "cargo clippy --locked --all-targets -- -D warnings",
+  "debtmap analyze src",
+  # Flag src/ files over 400 lines.
+  "find src -name '*.rs' -exec wc -l {} + | grep -v ' total$' | sort -rn | awk '$1 > 400 { print \"Too long: \" $0; bad = 1 } END { exit bad }'",
+]

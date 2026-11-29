@@ -14,6 +14,14 @@ The description should start with a capital: `feat: Add the free period type`.
 * Feature branches can have as many commits as desired.
 * Exception: some changes (e.g. docs, CI/CD) may be committed directly on `main`.
 
+### Linting
+
+Run `mise run lint` to run linting checks.
+
+<!-- In the future, replace with:
+Run `mise run lint` before squash merging.
+-->
+
 ## AI-driven development
 
 This is the rough workflow:
