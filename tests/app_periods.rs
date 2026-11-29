@@ -3,7 +3,7 @@ mod common;
 use common::*;
 use jiff::civil::date;
 use ratatui::{crossterm::event::KeyCode, style::Color};
-use tijdje::app::Field;
+use tijdje::{app::Field, domain::PeriodType};
 
 #[test]
 fn right_panel_shows_the_periods_of_the_selected_day() {
@@ -167,7 +167,7 @@ fn an_implied_break_row_has_break_checked_in_the_break_column() {
     // Then
     assert_eq!(
         symbol_column(&buffer, "1228 1325", "✓"),
-        checkbox_x(120, Field::Break) + 1
+        checkbox_x(120, checkbox(PeriodType::Break)) + 1
     );
 }
 
@@ -249,11 +249,11 @@ fn tab_follows_the_fields_on_screen_and_continues_in_the_next_period() {
         Field::To,
         Field::Project,
         Field::Notes,
-        Field::Break,
-        Field::Free,
-        Field::Vacation,
-        Field::Sick,
-        Field::Holiday,
+        checkbox(PeriodType::Break),
+        checkbox(PeriodType::Free),
+        checkbox(PeriodType::Vacation),
+        checkbox(PeriodType::Sick),
+        checkbox(PeriodType::Holiday),
     ] {
         press(&mut app, KeyCode::Tab);
         assert_eq!(app.focus(), focus(0, expected));
@@ -261,7 +261,7 @@ fn tab_follows_the_fields_on_screen_and_continues_in_the_next_period() {
     press(&mut app, KeyCode::Tab);
     assert_eq!(app.focus(), focus(1, Field::From));
     press(&mut app, KeyCode::BackTab);
-    assert_eq!(app.focus(), focus(0, Field::Holiday));
+    assert_eq!(app.focus(), focus(0, checkbox(PeriodType::Holiday)));
 }
 
 #[test]
@@ -270,7 +270,7 @@ fn tab_wraps_around_within_the_day() {
     press(&mut app, KeyCode::BackTab);
     assert_eq!(app.focus(), DAY_NOTE);
     press(&mut app, KeyCode::BackTab);
-    assert_eq!(app.focus(), focus(2, Field::Holiday));
+    assert_eq!(app.focus(), focus(2, checkbox(PeriodType::Holiday)));
     press(&mut app, KeyCode::Tab);
     assert_eq!(app.focus(), DAY_NOTE);
     press(&mut app, KeyCode::Tab);
@@ -284,7 +284,7 @@ fn tab_wraps_around_on_the_empty_period_of_a_day_without_periods() {
     press(&mut app, KeyCode::BackTab);
     assert_eq!(app.focus(), DAY_NOTE);
     press(&mut app, KeyCode::BackTab);
-    assert_eq!(app.focus(), focus(0, Field::Holiday));
+    assert_eq!(app.focus(), focus(0, checkbox(PeriodType::Holiday)));
     press(&mut app, KeyCode::Tab);
     assert_eq!(app.focus(), DAY_NOTE);
     press(&mut app, KeyCode::Tab);
@@ -405,7 +405,7 @@ fn left_and_right_move_between_fields_and_stop_at_the_period_edges() {
     }
     assert_eq!(
         app.focus(),
-        focus(0, Field::Holiday),
+        focus(0, checkbox(PeriodType::Holiday)),
         "stops at the last field"
     );
 }
@@ -455,11 +455,11 @@ fn the_empty_period_stays_unsaved_while_nothing_is_filled_in() {
 #[test]
 fn a_period_emptied_again_is_never_saved() {
     let (mut app, fs) = app_with_fs(SAMPLE, DAY_WITHOUT_PERIODS);
-    tab_to(&mut app, Field::Break);
+    tab_to(&mut app, checkbox(PeriodType::Break));
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.timesheet().day(DAY_WITHOUT_PERIODS).periods.len(), 1);
     press(&mut app, KeyCode::Enter);
-    assert_eq!(app.focus(), focus(0, Field::Break));
+    assert_eq!(app.focus(), focus(0, checkbox(PeriodType::Break)));
     // The emptied period stays until the day is left, but is never saved.
     assert!(app.timesheet().day(DAY_WITHOUT_PERIODS).is_empty());
     ctrl(&mut app, 's');

@@ -3,7 +3,10 @@ mod common;
 use common::*;
 use jiff::civil::{Date, date};
 use ratatui::{crossterm::event::KeyCode, style::Color};
-use tijdje::app::{App, Field};
+use tijdje::{
+    app::{App, Field},
+    domain::PeriodType,
+};
 
 const MONDAY: Date = date(2026, 11, 2);
 /// A day without periods in the sample.
@@ -191,10 +194,10 @@ fn down_left_and_right_on_the_day_note_keep_focus() {
 fn the_day_note_is_the_last_field_in_tab_order() {
     // Given
     let mut app = sample_on(MONDAY).0;
-    tab_to(&mut app, Field::Holiday);
+    tab_to(&mut app, checkbox(PeriodType::Holiday));
     press(&mut app, KeyCode::Down);
     press(&mut app, KeyCode::Down);
-    assert_eq!(app.focus(), focus(2, Field::Holiday));
+    assert_eq!(app.focus(), focus(2, checkbox(PeriodType::Holiday)));
 
     // When
     press(&mut app, KeyCode::Tab);
@@ -238,7 +241,7 @@ fn shift_tab_from_the_day_note_focuses_holiday_of_the_last_period() {
     press(&mut app, KeyCode::BackTab);
 
     // Then
-    assert_eq!(app.focus(), focus(2, Field::Holiday));
+    assert_eq!(app.focus(), focus(2, checkbox(PeriodType::Holiday)));
 }
 
 #[test]

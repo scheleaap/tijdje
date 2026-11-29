@@ -5,7 +5,7 @@ use jiff::civil::date;
 use ratatui::{crossterm::event::KeyCode, style::Color};
 use tijdje::{
     app::{App, Field, Outcome},
-    domain::{Minutes, TimeOfDay},
+    domain::{Minutes, PeriodType, TimeOfDay},
 };
 
 #[test]
@@ -387,7 +387,7 @@ fn long_notes_are_cut_off_and_scroll_while_editing() {
 #[test]
 fn typing_on_a_checkbox_does_nothing() {
     let mut app = app_on_monday();
-    tab_to(&mut app, Field::Break);
+    tab_to(&mut app, checkbox(PeriodType::Break));
     type_text(&mut app, "x");
     assert!(!app.is_editing());
 }
@@ -441,7 +441,7 @@ fn long_notes_are_cut_off_before_the_checkboxes() {
     let buffer = render(&mut app, 120, 24);
     let y = u16::try_from(row_index(&rows(&buffer), "0845 1230")).unwrap();
     assert_eq!(buffer[(notes_end_x(120), y)].symbol(), "…");
-    let break_x = checkbox_x(120, Field::Break);
+    let break_x = checkbox_x(120, checkbox(PeriodType::Break));
     assert_eq!(buffer[(break_x - 1, y)].symbol(), " ", "the gap");
     assert_eq!(buffer[(break_x - 1, y)].bg, Color::Blue, "the gap");
 }
@@ -529,7 +529,7 @@ fn del_unchecks_a_checkbox_and_leaves_others_alone() {
     let mut app = app_on_monday();
     // The break (period 1) has Break checked.
     press(&mut app, KeyCode::Down);
-    tab_to(&mut app, Field::Free);
+    tab_to(&mut app, checkbox(PeriodType::Free));
     press(&mut app, KeyCode::Delete);
     assert_eq!(
         period_at(&app, 1).period_type,

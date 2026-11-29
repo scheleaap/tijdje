@@ -30,7 +30,7 @@ fn tab_to(app: &mut App, field: Field) {
 #[test]
 fn enter_toggles_the_focused_checkbox() {
     let mut app = monday_with_first_period_focused();
-    tab_to(&mut app, Field::Break);
+    tab_to(&mut app, checkbox(PeriodType::Break));
     press(&mut app, KeyCode::Enter);
     assert_eq!(first_period(&app).period_type, PeriodType::Break);
     // 1300–1757 is the only work period left.
@@ -151,7 +151,7 @@ fn del_on_a_checked_absence_unchecks_it_like_enter() {
     let mut app = app_with(SAMPLE, date(2026, 11, 11));
     alt_key(&mut app, KeyCode::Char('v'));
     assert_eq!(first_period(&app).period_type, PeriodType::Vacation);
-    while app.focus().field() != Some(Field::Vacation) {
+    while app.focus().field() != Some(checkbox(PeriodType::Vacation)) {
         press(&mut app, KeyCode::Tab);
     }
     press(&mut app, KeyCode::Delete);
@@ -202,7 +202,7 @@ fn period_types_are_saved() {
 #[test]
 fn space_does_not_toggle_a_checkbox() {
     let mut app = monday_with_first_period_focused();
-    tab_to(&mut app, Field::Break);
+    tab_to(&mut app, checkbox(PeriodType::Break));
     press(&mut app, KeyCode::Char(' '));
     assert_eq!(first_period(&app).period_type, PeriodType::Work);
     assert!(!app.is_editing());
@@ -237,7 +237,7 @@ fn the_free_checkbox_header_is_between_break_and_vacation() {
 fn enter_on_the_free_checkbox_toggles_free() {
     // Given
     let mut app = monday_with_first_period_focused();
-    tab_to(&mut app, Field::Free);
+    tab_to(&mut app, checkbox(PeriodType::Free));
 
     // When
     press(&mut app, KeyCode::Enter);
@@ -352,5 +352,25 @@ fn free_periods_are_saved() {
             "      - from: \"12:30\"\n        to: \"13:00\"\n        part_of_day: null\n        project: null\n        notes: null\n        type: free\n"
         ),
         "{yaml}"
+    );
+}
+
+#[test]
+fn every_non_working_period_type_has_one_checkbox() {
+    // Given
+    let non_working: Vec<PeriodType> = PeriodType::all().filter(|t| !t.is_working()).collect();
+
+    // When
+    let checkbox_types: Vec<PeriodType> = Field::CHECKBOXES
+        .iter()
+        .filter_map(|field| field.period_type())
+        .collect();
+
+    // Then: each once, in any order
+    let count = |t: &PeriodType| checkbox_types.iter().filter(|c| *c == t).count();
+    assert_eq!(checkbox_types.len(), non_working.len());
+    assert!(
+        non_working.iter().all(|t| count(t) == 1),
+        "{checkbox_types:?}"
     );
 }

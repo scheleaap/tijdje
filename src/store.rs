@@ -276,7 +276,7 @@ fn to_yaml(timesheet: &Timesheet) -> String {
                 period.part_of_day().map_or("null", part_of_day_name),
                 yaml_text(period.project.as_deref()),
                 yaml_text(period.notes.as_deref()),
-                period_type_name(period.period_type),
+                period.period_type.name(),
             );
         }
     }
@@ -308,31 +308,6 @@ fn yaml_text(text: Option<&str>) -> String {
     }
     quoted.push('"');
     quoted
-}
-
-/// The stored name of each period type.
-const PERIOD_TYPE_NAMES: [(PeriodType, &str); 6] = [
-    (PeriodType::Work, "work"),
-    (PeriodType::Break, "break"),
-    (PeriodType::Free, "free"),
-    (PeriodType::Vacation, "vacation"),
-    (PeriodType::Sick, "sick"),
-    (PeriodType::Holiday, "holiday"),
-];
-
-fn period_type_name(period_type: PeriodType) -> &'static str {
-    PERIOD_TYPE_NAMES
-        .iter()
-        .find(|(t, _)| *t == period_type)
-        .map(|(_, name)| *name)
-        .expect("every period type has a name")
-}
-
-fn period_type_from_name(name: &str) -> Option<PeriodType> {
-    PERIOD_TYPE_NAMES
-        .iter()
-        .find(|(_, n)| *n == name)
-        .map(|(t, _)| *t)
 }
 
 /// The stored name of each part of day.
@@ -463,7 +438,7 @@ impl PeriodModel {
             extent,
             project: self.project,
             notes: self.notes,
-            period_type: period_type_from_name(&self.period_type)
+            period_type: PeriodType::from_name(&self.period_type)
                 .ok_or_else(|| format!("unknown period type {:?}", self.period_type))?,
         })
     }

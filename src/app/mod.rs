@@ -5,6 +5,7 @@ mod dialog;
 mod go_to_date;
 mod help;
 mod history;
+mod period_types;
 mod render;
 
 use std::{borrow::Cow, collections::HashSet, path::PathBuf};
@@ -17,6 +18,8 @@ use dialog::{Dialog, DialogAction};
 use go_to_date::{DATE_FORMATS, GoToDate, GoToDateAction};
 use help::HelpWindow;
 use history::{Change, History};
+pub use period_types::NonWorkingType;
+use period_types::{PERIOD_TYPE_VIEWS, checkboxes};
 
 use crate::{
     clipboard::{Clipboard, NoClipboard},
@@ -73,36 +76,32 @@ pub enum Field {
     PartOfDay,
     Project,
     Notes,
-    Break,
-    Free,
-    Vacation,
-    Sick,
-    Holiday,
+    /// The checkbox of a non-working period type.
+    Checkbox(NonWorkingType),
 }
 
 impl Field {
-    /// All fields in Tab order, which is their order on screen; a period has
-    /// either From and To or the part-of-day field.
-    const ALL: [Field; 10] = [
+    /// The fields before the checkboxes, in Tab order.
+    const LEADING_FIELDS: [Field; 5] = [
         Field::From,
         Field::To,
         Field::PartOfDay,
         Field::Project,
         Field::Notes,
-        Field::Break,
-        Field::Free,
-        Field::Vacation,
-        Field::Sick,
-        Field::Holiday,
     ];
-    const FIRST: Field = Field::ALL[0];
-    const LAST: Field = Field::ALL[Field::ALL.len() - 1];
+    const FIRST: Field = Field::LEADING_FIELDS[0];
+    const LAST: Field = Field::CHECKBOXES[Field::CHECKBOXES.len() - 1];
+
+    /// Returns all fields in Tab order, which is their order on screen; a
+    /// period has either From and To or the part-of-day field.
+    fn all() -> impl Iterator<Item = Field> {
+        Self::LEADING_FIELDS.into_iter().chain(Self::CHECKBOXES)
+    }
 
     /// The fields of a period whose extent is of `kind`, in Tab order: From
     /// and To, or the part-of-day field instead.
     fn of_period(kind: ExtentKind) -> Vec<Field> {
-        Self::ALL
-            .into_iter()
+        Self::all()
             .filter(|&field| field.in_period(kind) == field)
             .collect()
     }
@@ -136,24 +135,19 @@ impl Field {
     }
 
     /// The period-type checkboxes, in Tab order.
-    pub const CHECKBOXES: [Field; 5] = [
-        Field::Break,
-        Field::Free,
-        Field::Vacation,
-        Field::Sick,
-        Field::Holiday,
-    ];
+    pub const CHECKBOXES: [Field; PERIOD_TYPE_VIEWS.len()] = checkboxes();
 
     /// The period type a checkbox field stands for.
     pub fn period_type(self) -> Option<PeriodType> {
         match self {
-            Field::Break => Some(PeriodType::Break),
-            Field::Free => Some(PeriodType::Free),
-            Field::Vacation => Some(PeriodType::Vacation),
-            Field::Sick => Some(PeriodType::Sick),
-            Field::Holiday => Some(PeriodType::Holiday),
+            Field::Checkbox(non_working_type) => Some(non_working_type.period_type()),
             Field::From | Field::To | Field::PartOfDay | Field::Project | Field::Notes => None,
         }
+    }
+
+    /// Returns the checkbox of `period_type`; `None` for Work, which has none.
+    pub fn checkbox(period_type: PeriodType) -> Option<Field> {
+        NonWorkingType::of(period_type).map(Field::Checkbox)
     }
 
     /// Fields that take typed text: every field that isn't a checkbox or the
@@ -182,16 +176,12 @@ impl PeriodDefinition {
     /// The period definition of Alt and `code`, if any.
     fn of_alt_key(code: KeyCode) -> Option<Self> {
         match code {
-            KeyCode::Char('b') => Some(Self::ToggleType(PeriodType::Break)),
-            KeyCode::Char('f') => Some(Self::ToggleType(PeriodType::Free)),
-            KeyCode::Char('v') => Some(Self::ToggleType(PeriodType::Vacation)),
-            KeyCode::Char('s') => Some(Self::ToggleType(PeriodType::Sick)),
-            KeyCode::Char('h') => Some(Self::ToggleType(PeriodType::Holiday)),
             KeyCode::Char('0') => Some(Self::SwitchExtent(Extent::default())),
             KeyCode::Char(digit @ '1'..='3') => {
                 let index = usize::from(digit as u8 - b'1');
                 Some(Self::SwitchExtent(Extent::PartOfDay(PartOfDay::ALL[index])))
             }
+            KeyCode::Char(key) => period_types::of_alt_key(key).map(Self::ToggleType),
             _ => None,
         }
     }
@@ -1392,11 +1382,6 @@ fn field_text(period: &Period, field: Field) -> Option<String> {
         Field::To => period.to().map(TimeOfDay::format_hhmm),
         Field::Project => period.project.clone(),
         Field::Notes => period.notes.clone(),
-        Field::PartOfDay
-        | Field::Break
-        | Field::Free
-        | Field::Vacation
-        | Field::Sick
-        | Field::Holiday => None,
+        Field::PartOfDay | Field::Checkbox(_) => None,
     }
 }

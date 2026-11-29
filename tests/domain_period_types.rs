@@ -4,7 +4,7 @@ use common::{day, part_of_day_period, period};
 use tijdje::domain::{
     PartOfDay::FullDay,
     Period,
-    PeriodType::{Break, Free, Holiday, Sick, Vacation, Work},
+    PeriodType::{self, Break, Free, Holiday, Sick, Vacation, Work},
     TimeOfDay,
 };
 
@@ -111,4 +111,20 @@ fn free_is_mutually_exclusive_with_the_other_types() {
     // Then
     assert_eq!(after_checking_free, Free);
     assert_eq!(d.periods[0].period_type, Vacation);
+}
+
+#[test]
+fn every_period_type_is_defined_once() {
+    // Given: every period type; the match stops compiling when one is added,
+    // as a reminder to add it to this list and to the definitions
+    let every = [Work, Break, Free, Vacation, Sick, Holiday];
+    every.iter().for_each(|period_type| match period_type {
+        Work | Break | Free | Vacation | Sick | Holiday => {}
+    });
+
+    // When
+    let all: Vec<PeriodType> = PeriodType::all().collect();
+
+    // Then
+    assert_eq!(all, every);
 }

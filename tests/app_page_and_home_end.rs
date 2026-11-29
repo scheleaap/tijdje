@@ -3,7 +3,10 @@ mod common;
 use common::*;
 use jiff::civil::{Date, date};
 use ratatui::crossterm::event::KeyCode;
-use tijdje::app::{App, Field};
+use tijdje::{
+    app::{App, Field},
+    domain::PeriodType,
+};
 
 const DAY: Date = date(2026, 11, 12);
 
@@ -281,7 +284,7 @@ fn home_and_end_move_to_from_and_holiday_of_the_focused_period() {
     press(&mut app, KeyCode::Home);
 
     // Then
-    assert_eq!(after_end, focus(1, Field::Holiday));
+    assert_eq!(after_end, focus(1, checkbox(PeriodType::Holiday)));
     assert_eq!(app.focus(), focus(1, Field::From));
 }
 
@@ -307,7 +310,7 @@ fn end_moves_to_holiday_of_a_part_of_day_period() {
     press(&mut app, KeyCode::End);
 
     // Then
-    assert_eq!(app.focus(), focus(0, Field::Holiday));
+    assert_eq!(app.focus(), focus(0, checkbox(PeriodType::Holiday)));
 }
 
 #[test]

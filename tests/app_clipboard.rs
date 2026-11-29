@@ -122,7 +122,7 @@ fn pasted_lines_are_joined_into_one() {
 fn copying_and_pasting_a_checkbox_does_nothing() {
     let clipboard = FakeClipboard::with("x");
     let mut app = monday_with(&clipboard);
-    tab_to(&mut app, Field::Break);
+    tab_to(&mut app, checkbox(PeriodType::Break));
     ctrl(&mut app, 'c');
     ctrl(&mut app, 'v');
     assert_eq!(clipboard.text().as_deref(), Some("x"));

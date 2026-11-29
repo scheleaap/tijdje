@@ -13,6 +13,7 @@ use super::{
     App, Dialog, Field, FieldFocus, Focus,
     active_input::ActiveInput,
     help::{HelpLine, HelpWindow, help_lines},
+    period_types::{self, PERIOD_TYPE_VIEWS},
 };
 use crate::domain::{
     Day, DayIndicator, Extent, Minutes, Period, PeriodIndicator, PeriodType, TimeOfDay,
@@ -48,18 +49,6 @@ const NOTES_X: usize = PROJECT_X + PROJECT_WIDTH + GAP;
 /// The checkboxes after Notes, each after a gap; their position depends on
 /// the width of Notes, which takes the rest of the row.
 const CHECKBOXES_WIDTH: usize = Field::CHECKBOXES.len() * (GAP + CHECKBOX_WIDTH);
-
-/// The emoji for a non-working period type: checkbox headers and absence indicators.
-fn period_type_emoji(period_type: PeriodType) -> &'static str {
-    match period_type {
-        PeriodType::Break => "☕",
-        PeriodType::Free => "🆓",
-        PeriodType::Vacation => "🏖️",
-        PeriodType::Sick => "🤒",
-        PeriodType::Holiday => "🎄",
-        PeriodType::Work => "  ",
-    }
-}
 
 const PANEL: Style = Style::new().fg(Color::Gray).bg(Color::Blue);
 const HEADER: Style = Style::new().fg(Color::Yellow).bg(Color::Blue);
@@ -485,10 +474,9 @@ fn padded_block() -> Block<'static> {
 /// The period column headers: From, To, Duration, Project, Notes and the
 /// checkbox emoji, with Notes `notes_width` cells wide.
 fn render_period_header(frame: &mut Frame, area: Rect, notes_width: usize) {
-    let checkbox_headers: String = Field::CHECKBOXES
+    let checkbox_headers: String = PERIOD_TYPE_VIEWS
         .iter()
-        .filter_map(|field| field.period_type())
-        .map(|period_type| format!(" {} ", period_type_emoji(period_type)))
+        .map(|view| format!(" {} ", view.emoji))
         .collect();
     let header_text = plain_period_row(
         None,
@@ -575,8 +563,8 @@ fn plain_period_row(
 fn day_indicator_emoji(indicator: Option<DayIndicator>) -> &'static str {
     match indicator {
         Some(DayIndicator::DayWarning) => "⚠️",
-        Some(DayIndicator::Absence(absence)) => period_type_emoji(absence.into()),
-        Some(DayIndicator::Free) => period_type_emoji(PeriodType::Free),
+        Some(DayIndicator::Absence(absence)) => period_types::emoji(absence.into()),
+        Some(DayIndicator::Free) => period_types::emoji(PeriodType::Free),
         None => "  ",
     }
 }
@@ -586,7 +574,7 @@ fn indicator_emoji(indicator: Option<PeriodIndicator>) -> &'static str {
     match indicator {
         Some(PeriodIndicator::ConsistencyFailure) => "⚠️",
         Some(PeriodIndicator::PeriodWarning) => "❗",
-        Some(PeriodIndicator::NonWorking(period_type)) => period_type_emoji(period_type),
+        Some(PeriodIndicator::NonWorking(period_type)) => period_types::emoji(period_type),
         None => "  ",
     }
 }
@@ -663,12 +651,7 @@ fn text_field_geometry(field: Field, notes_width: usize) -> Option<(usize, usize
         Field::To => Some((TO_X, TIME_WIDTH)),
         Field::Project => Some((PROJECT_X, PROJECT_WIDTH)),
         Field::Notes => Some((NOTES_X, notes_width)),
-        Field::PartOfDay
-        | Field::Break
-        | Field::Free
-        | Field::Vacation
-        | Field::Sick
-        | Field::Holiday => None,
+        Field::PartOfDay | Field::Checkbox(_) => None,
     }
 }
 

@@ -4,11 +4,11 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The per-type facts are gathered: in the domain, the stored name (`type:` value) and whether it is an absence; in the app, the checkbox field and its place in the field order, the Alt key, the emoji and the column header
-- [ ] Each layer has at most one place that lists the period types; the scattered matches (`Field::ALL`, `Field::CHECKBOXES`, `Field::period_type`, the Alt-key mapping, the emoji, the field geometry, the field text, `PERIOD_TYPE_NAMES`, the absence) derive from it
-- [ ] No behavior change: the existing tests pass without changes to what they assert
-- [ ] A short note in the code, at the table, says what adding a period type takes
+- [x] The per-type facts are gathered: in the domain, the stored name (`type:` value) and whether it is an absence; in the app, the checkbox field and its place in the field order, the Alt key, the emoji and the column header
+- [x] Each layer has at most one place that lists the period types; the scattered matches (`Field::ALL`, `Field::CHECKBOXES`, `Field::period_type`, the Alt-key mapping, the emoji, the field geometry, the field text, `PERIOD_TYPE_NAMES`, the absence) derive from it
+- [x] No behavior change: the existing tests pass without changes to what they assert
+- [x] A short note in the code, at the table, says what adding a period type takes
 
 Spec: `.scratch/time-tracking/spec.md`

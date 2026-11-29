@@ -87,6 +87,11 @@ pub fn checkbox_x(screen_width: u16, field: Field) -> u16 {
     right_padding_x(screen_width) - following * (GAP + CHECKBOX_WIDTH) + GAP
 }
 
+/// The checkbox of the non-working `period_type`.
+pub fn checkbox(period_type: PeriodType) -> Field {
+    Field::checkbox(period_type).unwrap_or_else(|| panic!("{period_type:?} has no checkbox"))
+}
+
 /// The last cell of the Notes field on a screen `screen_width` cells wide:
 /// one gap before the first checkbox.
 pub fn notes_end_x(screen_width: u16) -> u16 {

@@ -73,28 +73,100 @@ pub enum Absence {
     Holiday,
 }
 
+/// The domain facts of a period type.
+struct PeriodTypeDefinition {
+    period_type: PeriodType,
+    /// The `type:` value in the timesheet file, also its name in messages.
+    name: &'static str,
+    absence: Option<Absence>,
+}
+
+/// Every period type, in the order of `PeriodType`.
+///
+/// Adding a period type takes a `PeriodType` variant, an entry here (and,
+/// for an absence, an `Absence` variant and a place in `Absence::ALL`), the
+/// type in the list in the test `every_period_type_is_defined_once`, and an
+/// entry in the app's table in `app::period_types`.
+const PERIOD_TYPE_DEFINITIONS: [PeriodTypeDefinition; 6] = [
+    PeriodTypeDefinition {
+        period_type: PeriodType::Work,
+        name: "work",
+        absence: None,
+    },
+    PeriodTypeDefinition {
+        period_type: PeriodType::Break,
+        name: "break",
+        absence: None,
+    },
+    PeriodTypeDefinition {
+        period_type: PeriodType::Free,
+        name: "free",
+        absence: None,
+    },
+    PeriodTypeDefinition {
+        period_type: PeriodType::Vacation,
+        name: "vacation",
+        absence: Some(Absence::Vacation),
+    },
+    PeriodTypeDefinition {
+        period_type: PeriodType::Sick,
+        name: "sick",
+        absence: Some(Absence::Sick),
+    },
+    PeriodTypeDefinition {
+        period_type: PeriodType::Holiday,
+        name: "holiday",
+        absence: Some(Absence::Holiday),
+    },
+];
+
+/// Returns the first period type definition that matches `predicate`.
+fn find_definition(
+    predicate: impl Fn(&PeriodTypeDefinition) -> bool,
+) -> Option<&'static PeriodTypeDefinition> {
+    PERIOD_TYPE_DEFINITIONS
+        .iter()
+        .find(|definition| predicate(definition))
+}
+
 impl From<Absence> for PeriodType {
     fn from(absence: Absence) -> Self {
-        match absence {
-            Absence::Sick => Self::Sick,
-            Absence::Vacation => Self::Vacation,
-            Absence::Holiday => Self::Holiday,
-        }
+        find_definition(|definition| definition.absence == Some(absence))
+            .map(|definition| definition.period_type)
+            .expect("every absence has a period type")
     }
 }
 
 impl Absence {
-    /// The absence's name in messages, e.g. "More than one sick period".
+    /// Every absence, in the priority shown in the left panel.
+    pub const ALL: [Absence; 3] = [Absence::Sick, Absence::Vacation, Absence::Holiday];
+
+    /// Returns the absence's name in messages, e.g. "sick" in "More than one
+    /// sick period".
     pub fn name(self) -> &'static str {
-        match self {
-            Absence::Sick => "sick",
-            Absence::Vacation => "vacation",
-            Absence::Holiday => "holiday",
-        }
+        PeriodType::from(self).name()
     }
 }
 
 impl PeriodType {
+    /// Returns every period type, in declaration order.
+    pub fn all() -> impl Iterator<Item = PeriodType> {
+        PERIOD_TYPE_DEFINITIONS
+            .iter()
+            .map(|definition| definition.period_type)
+    }
+
+    /// Returns the period type stored as `name`, if any.
+    pub fn from_name(name: &str) -> Option<PeriodType> {
+        find_definition(|definition| definition.name == name)
+            .map(|definition| definition.period_type)
+    }
+
+    /// Returns the period type's stored name, e.g. "break".
+    pub fn name(self) -> &'static str {
+        self.definition().name
+    }
+
     /// Whether this is a work period (as opposed to a non-working period).
     pub fn is_working(self) -> bool {
         self == PeriodType::Work
@@ -102,12 +174,12 @@ impl PeriodType {
 
     /// The absence this period type stands for, if any.
     pub fn absence(self) -> Option<Absence> {
-        match self {
-            Self::Sick => Some(Absence::Sick),
-            Self::Vacation => Some(Absence::Vacation),
-            Self::Holiday => Some(Absence::Holiday),
-            Self::Work | Self::Break | Self::Free => None,
-        }
+        self.definition().absence
+    }
+
+    fn definition(self) -> &'static PeriodTypeDefinition {
+        find_definition(|definition| definition.period_type == self)
+            .expect("every period type has a definition")
     }
 }
 
@@ -525,17 +597,15 @@ impl Day {
     }
 
     fn check_one_period_per_absence(&self) -> Option<ConsistencyProblem> {
-        [Absence::Sick, Absence::Vacation, Absence::Holiday]
-            .into_iter()
-            .find_map(|absence| {
-                let periods: Vec<usize> = (0..self.periods.len())
-                    .filter(|&i| self.periods[i].period_type.absence() == Some(absence))
-                    .collect();
-                (periods.len() > 1).then(|| ConsistencyProblem {
-                    message: format!("More than one {} period", absence.name()),
-                    periods,
-                })
+        Absence::ALL.into_iter().find_map(|absence| {
+            let periods: Vec<usize> = (0..self.periods.len())
+                .filter(|&i| self.periods[i].period_type.absence() == Some(absence))
+                .collect();
+            (periods.len() > 1).then(|| ConsistencyProblem {
+                message: format!("More than one {} period", absence.name()),
+                periods,
             })
+        })
     }
 
     /// Also an open period on the current day needs a project.

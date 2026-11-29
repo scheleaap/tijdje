@@ -6,7 +6,10 @@ mod common;
 use common::*;
 use jiff::civil::{Date, date};
 use ratatui::crossterm::event::KeyCode;
-use tijdje::{app::Field, domain::TimeOfDay};
+use tijdje::{
+    app::Field,
+    domain::{PeriodType, TimeOfDay},
+};
 
 /// Mon 2 Nov from the sample.
 const MONDAY: Date = date(2026, 11, 2);
@@ -172,7 +175,7 @@ fn shift_enter_does_nothing() {
 fn shift_enter_does_not_toggle_a_checkbox() {
     // Given
     let mut app = app_on_monday();
-    tab_to(&mut app, Field::Holiday);
+    tab_to(&mut app, checkbox(PeriodType::Holiday));
 
     // When
     shift_key(&mut app, KeyCode::Enter);
