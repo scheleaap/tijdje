@@ -1,6 +1,104 @@
 {
   "version": 2,
   "skills": {
+    "arc42-lint": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-lint/SKILL.md",
+      "computedHash": "aff539baf1d2038fdcc3cb9824f3148d0a6d02446c2186cf381ee34231e476d3"
+    },
+    "arc42-review": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-review/SKILL.md",
+      "computedHash": "ecd473875aa65f25969e48e4842341bdcb90709f60588da102f8cfd5ae90b75c"
+    },
+    "arc42-section-01": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-01/SKILL.md",
+      "computedHash": "8466054dd9fb2983d407be5870516445a5049418b94290ae237124aebbb73dd9"
+    },
+    "arc42-section-02": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-02/SKILL.md",
+      "computedHash": "72ee964786f0473e2fc3defcb2569144cf4553bf9aa70f97f8626d6919d20ecd"
+    },
+    "arc42-section-03": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-03/SKILL.md",
+      "computedHash": "2f7456af1e75252dfc767167ba2b4779c32d0949897ff31626d1458afdd751b0"
+    },
+    "arc42-section-04": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-04/SKILL.md",
+      "computedHash": "865b9bf5708f9fa4c2ac636a0807dad4a5c490c1f941c043ed6f113725d80c56"
+    },
+    "arc42-section-05": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-05/SKILL.md",
+      "computedHash": "dd0ac7d44310fb4908050b227628fa38b607ea7449ea939afe77e0ecf891ec9c"
+    },
+    "arc42-section-06": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-06/SKILL.md",
+      "computedHash": "c235771e37868c273a046528a46b1ce9c0a13d46f29d9092b89c462a66e6b8e4"
+    },
+    "arc42-section-07": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-07/SKILL.md",
+      "computedHash": "82689e85d148d44568c1a553088f59cc127376f63dcf606115c3180272eb97a0"
+    },
+    "arc42-section-08": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-08/SKILL.md",
+      "computedHash": "1dcc2a137ea94404a77c052c7b06f1822cf0e2175de0a4d04ee374883c60c97d"
+    },
+    "arc42-section-09": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-09/SKILL.md",
+      "computedHash": "bb9c86d566055e4a2b2d35fb2956c5d83065dbd8692b7cf687d476660c079efa"
+    },
+    "arc42-section-10": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-10/SKILL.md",
+      "computedHash": "e5b000b49383bdb78f90b89e7791a38fb27409eb4714375e94a0e517368d2335"
+    },
+    "arc42-section-11": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-11/SKILL.md",
+      "computedHash": "2935aff45ac52a3b5023a1f481e7ae69bcd4f4072d4f6c1822e6d43769fcfddc"
+    },
+    "arc42-section-12": {
+      "source": "scheleaap/arc42-toolkit",
+      "commit": "eed7cf50e608deb2b9e097b4a690710e711de00a",
+      "sourceType": "github",
+      "skillPath": "skills/arc42-section-12/SKILL.md",
+      "computedHash": "3cf24bef753939ba82a3ab84cdf51c6bc22bb183bb5058b9b275985ca326cd67"
+    },
     "ask-matt": {
       "source": "mattpocock/skills",
       "sourceType": "github",
