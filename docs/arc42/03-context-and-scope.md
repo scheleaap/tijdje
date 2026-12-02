@@ -1,5 +1,9 @@
 # 3. Context and Scope
 
+<!-- Detail level: LEAN -->
+
+This section describes the boundary between the system and its environment, as currently implemented.
+
 ## 3.1 Business Context
 
 Tijdje is a single-user terminal application. Its only external actor is the user, who records periods of working time.
