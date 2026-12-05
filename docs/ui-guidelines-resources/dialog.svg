@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="200" viewBox="0 0 46 10" preserveAspectRatio="none"
+     font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="0.85" xml:space="preserve">
+  <!-- Coordinates are terminal cells: x = column, y = row (text: baseline at row + 0.75).
+       One character per cell; textLength = number of cells.
+       Classes are ANSI color names; the hex values are the Ghostty "Ubuntu" theme. -->
+  <style>
+    .black { fill: #2e3436; } .red { fill: #cc0000; } .yellow { fill: #c4a000; } .blue { fill: #3465a4; } .cyan { fill: #06989a; } .white { fill: #d3d7cf; } .bright-white { fill: #eeeeec; }
+    .faint { fill-opacity: 0.5; }
+    text { white-space: pre; }
+  </style>
+
+  <rect class="blue" width="46" height="10"/>
+
+  <!-- Shadow: black, offset 2 columns and 1 row -->
+  <rect class="black" x="4" y="2" width="40" height="7"/>
+
+  <!-- Dialog area, incl. margin of 2 columns and 1 row: window colors -->
+  <rect class="white" x="2" y="1" width="40" height="7"/>
+
+  <!-- Frame, black; title centered in the top border, blue -->
+  <text class="black" x="4" y="2.75" textLength="9" lengthAdjust="spacingAndGlyphs">┌────────</text>
+  <text class="blue" x="13" y="2.75" textLength="17" lengthAdjust="spacingAndGlyphs"> Remove bookmark </text>
+  <text class="black" x="30" y="2.75" textLength="10" lengthAdjust="spacingAndGlyphs">─────────┐</text>
+  <text class="black" x="4" y="3.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="39" y="3.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="4" y="4.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="39" y="4.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="4" y="5.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="39" y="5.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="4" y="6.75" textLength="36" lengthAdjust="spacingAndGlyphs">└──────────────────────────────────┘</text>
+
+  <!-- Message, after 1 cell of padding -->
+  <text class="black" x="6" y="3.75" textLength="30" lengthAdjust="spacingAndGlyphs">Remove the bookmark "Recipes"?</text>
+
+  <!-- Buttons, centered below a blank line, 2 cells apart; selected (default) button cyan -->
+  <rect class="cyan" x="12" y="5" width="8" height="1"/>
+  <text class="blue" x="13" y="5.75" textLength="1" lengthAdjust="spacingAndGlyphs">R</text>
+  <text class="black" x="14" y="5.75" textLength="5" lengthAdjust="spacingAndGlyphs">emove</text>
+  <rect class="bright-white" x="22" y="5" width="8" height="1"/>
+  <text class="blue" x="23" y="5.75" textLength="1" lengthAdjust="spacingAndGlyphs">C</text>
+  <text class="black" x="24" y="5.75" textLength="5" lengthAdjust="spacingAndGlyphs">ancel</text>
+</svg>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="140" viewBox="0 0 34 7" preserveAspectRatio="none"
+     font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="0.85" xml:space="preserve">
+  <!-- Coordinates are terminal cells: x = column, y = row (text: baseline at row + 0.75).
+       One character per cell; textLength = number of cells.
+       Classes are ANSI color names; the hex values are the Ghostty "Ubuntu" theme. -->
+  <style>
+    .black { fill: #2e3436; } .red { fill: #cc0000; } .yellow { fill: #c4a000; } .blue { fill: #3465a4; } .cyan { fill: #06989a; } .white { fill: #d3d7cf; } .bright-white { fill: #eeeeec; }
+    .faint { fill-opacity: 0.5; }
+    text { white-space: pre; }
+  </style>
+
+  <rect class="blue" width="34" height="7"/>
+
+  <!-- Column headers in the heading colors; 1 cell between columns -->
+  <text class="yellow" x="1" y="1.75" textLength="5" lengthAdjust="spacingAndGlyphs">Title</text>
+  <text class="yellow" x="18" y="1.75" textLength="6" lengthAdjust="spacingAndGlyphs">Author</text>
+  <text class="yellow" x="27" y="1.75" textLength="4" lengthAdjust="spacingAndGlyphs">Year</text>
+
+  <!-- Normal row: base colors -->
+  <text class="white" x="1" y="2.75" textLength="9" lengthAdjust="spacingAndGlyphs">Moby-Dick</text>
+  <text class="white" x="18" y="2.75" textLength="8" lengthAdjust="spacingAndGlyphs">Melville</text>
+  <text class="white" x="27" y="2.75" textLength="4" lengthAdjust="spacingAndGlyphs">1851</text>
+
+  <!-- Selected row: selection colors, across the row -->
+  <rect class="cyan" x="1" y="3" width="32" height="1"/>
+  <text class="black" x="1" y="3.75" textLength="16" lengthAdjust="spacingAndGlyphs">Pride and Preju…</text>
+  <text class="black" x="18" y="3.75" textLength="6" lengthAdjust="spacingAndGlyphs">Austen</text>
+  <text class="black" x="27" y="3.75" textLength="4" lengthAdjust="spacingAndGlyphs">1813</text>
+
+  <!-- Highlighted row (error): error highlight colors -->
+  <rect class="red" x="1" y="4" width="32" height="1"/>
+  <text class="bright-white" x="1" y="4.75" textLength="7" lengthAdjust="spacingAndGlyphs">Dracula</text>
+  <text class="bright-white" x="18" y="4.75" textLength="6" lengthAdjust="spacingAndGlyphs">Stoker</text>
+  <text class="bright-white" x="27" y="4.75" textLength="4" lengthAdjust="spacingAndGlyphs">1897</text>
+
+  <!-- Normal row -->
+  <text class="white" x="1" y="5.75" textLength="4" lengthAdjust="spacingAndGlyphs">Emma</text>
+  <text class="white" x="18" y="5.75" textLength="6" lengthAdjust="spacingAndGlyphs">Austen</text>
+  <text class="white" x="27" y="5.75" textLength="4" lengthAdjust="spacingAndGlyphs">1815</text>
+</svg>

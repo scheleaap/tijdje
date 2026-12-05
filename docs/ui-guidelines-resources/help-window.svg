@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="220" viewBox="0 0 40 11" preserveAspectRatio="none"
+     font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="0.85" xml:space="preserve">
+  <!-- Coordinates are terminal cells: x = column, y = row (text: baseline at row + 0.75).
+       One character per cell; textLength = number of cells.
+       Classes are ANSI color names; the hex values are the Ghostty "Ubuntu" theme. -->
+  <style>
+    .black { fill: #2e3436; } .red { fill: #cc0000; } .yellow { fill: #c4a000; } .blue { fill: #3465a4; } .cyan { fill: #06989a; } .white { fill: #d3d7cf; } .bright-white { fill: #eeeeec; }
+    .faint { fill-opacity: 0.5; }
+    text { white-space: pre; }
+  </style>
+
+  <rect class="blue" width="40" height="11"/>
+
+  <!-- Shadow: black, offset 2 columns and 1 row -->
+  <rect class="black" x="6" y="2" width="32" height="8"/>
+
+  <!-- Help window: bright white on cyan -->
+  <rect class="cyan" x="4" y="1" width="32" height="8"/>
+
+  <!-- Frame; title and scroll hint in yellow -->
+  <text class="bright-white" x="4" y="1.75" textLength="13" lengthAdjust="spacingAndGlyphs">┌────────────</text>
+  <text class="yellow" x="17" y="1.75" textLength="6" lengthAdjust="spacingAndGlyphs"> Help </text>
+  <text class="bright-white" x="23" y="1.75" textLength="13" lengthAdjust="spacingAndGlyphs">────────────┐</text>
+  <text class="bright-white" x="4" y="2.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="35" y="2.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="4" y="3.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="35" y="3.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="4" y="4.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="35" y="4.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="4" y="5.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="35" y="5.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="4" y="6.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="35" y="6.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="4" y="7.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="35" y="7.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="bright-white" x="4" y="8.75" textLength="5" lengthAdjust="spacingAndGlyphs">└────</text>
+  <text class="yellow" x="9" y="8.75" textLength="21" lengthAdjust="spacingAndGlyphs"> ↑↓ PgUp/PgDn scroll </text>
+  <text class="bright-white" x="30" y="8.75" textLength="6" lengthAdjust="spacingAndGlyphs">─────┘</text>
+
+  <!-- Content, after 1 cell of padding; headings in yellow -->
+  <text class="yellow" x="6" y="2.75" textLength="5" lengthAdjust="spacingAndGlyphs">Files</text>
+  <text class="bright-white" x="6" y="3.75" textLength="21" lengthAdjust="spacingAndGlyphs">Ctrl+O    Open a file</text>
+  <text class="bright-white" x="6" y="4.75" textLength="23" lengthAdjust="spacingAndGlyphs">Ctrl+S    Save the file</text>
+  <text class="yellow" x="6" y="6.75" textLength="6" lengthAdjust="spacingAndGlyphs">Search</text>
+  <text class="bright-white" x="6" y="7.75" textLength="19" lengthAdjust="spacingAndGlyphs">Ctrl+F    Find text</text>
+</svg>

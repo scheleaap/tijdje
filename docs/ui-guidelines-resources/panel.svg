@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="140" viewBox="0 0 32 7" preserveAspectRatio="none"
+     font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="0.85" xml:space="preserve">
+  <!-- Coordinates are terminal cells: x = column, y = row (text: baseline at row + 0.75).
+       One character per cell; textLength = number of cells.
+       Classes are ANSI color names; the hex values are the Ghostty "Ubuntu" theme. -->
+  <style>
+    .black { fill: #2e3436; } .red { fill: #cc0000; } .yellow { fill: #c4a000; } .blue { fill: #3465a4; } .cyan { fill: #06989a; } .white { fill: #d3d7cf; } .bright-white { fill: #eeeeec; }
+    .faint { fill-opacity: 0.5; }
+    text { white-space: pre; }
+  </style>
+
+  <rect class="blue" width="32" height="7"/>
+
+  <!-- Panel: base colors; frame with the title, no highlight -->
+  <text class="white" x="1" y="1.75" textLength="11" lengthAdjust="spacingAndGlyphs">┌──────────</text>
+  <text class="white" x="12" y="1.75" textLength="7" lengthAdjust="spacingAndGlyphs"> Notes </text>
+  <text class="white" x="19" y="1.75" textLength="12" lengthAdjust="spacingAndGlyphs">───────────┐</text>
+  <text class="white" x="1" y="2.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="white" x="30" y="2.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="white" x="1" y="3.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="white" x="30" y="3.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="white" x="1" y="4.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="white" x="30" y="4.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="white" x="1" y="5.75" textLength="30" lengthAdjust="spacingAndGlyphs">└────────────────────────────┘</text>
+
+  <!-- Content, after 1 cell of padding -->
+  <text class="white" x="3" y="2.75" textLength="8" lengthAdjust="spacingAndGlyphs">Buy milk</text>
+  <text class="white" x="3" y="3.75" textLength="16" lengthAdjust="spacingAndGlyphs">Call the plumber</text>
+  <text class="white" x="3" y="4.75" textLength="16" lengthAdjust="spacingAndGlyphs">Water the plants</text>
+</svg>
