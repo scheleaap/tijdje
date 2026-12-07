@@ -48,11 +48,13 @@ The UI consists of screens and a function-key bar. Notifications can be shown on
 
 The keyboard drives the whole application.
 
-* Exactly one element has focus.
+* One window or screen is active: the top-most open window, otherwise the screen. Keys go to it.
+* Within each window or screen, exactly one element has focus. Keys go to the focused element of the active one.
+* Behind a window, the screen keeps showing its focused element.
+* A key the focused element doesn't handle bubbles up to its container.
 * Tab/Shift+Tab move focus through the focusable elements in screen order, wrapping around.
 * Esc cancels or closes.
-* Ctrl for global keys; Alt+letter for toggles and hotkeys.
-* Keys that don't apply are ignored silently.
+* Keys without a meaning in the current context are ignored. A key whose action can't be done right now may show a notification saying why.
 
 ### Text
 
@@ -91,22 +93,23 @@ A dialog asks the user to confirm, choose or enter something.
 
 **Button labels**
 
-Button labels follow Material Design's guidelines for dialog button labels: each label names the action it performs.
+Button labels follow Material Design's guidelines for dialog button labels: each label says what happens when it is pressed, so the user can choose without re-reading the message.
 
-* Use verbs: `Save`, `Don't save`, `Cancel`; not `Yes`, `No`, `OK`.
+* Good: `Save`, `Don't save`, `Today`.
+* Avoid `Yes`, `No` and `OK`: they only make sense together with the question.
 
 **Behavior**
 
 Without input fields:
 
 * ←/→ move between buttons; Enter presses the selected one.
-* A button's hotkey presses it.
+* A button's hotkey presses it. If several buttons share the hotkey, it moves the selection between them without pressing.
 * Esc cancels, like the Cancel button: the dialog closes without acting.
 
 With input fields:
 
+* All input fields have edit on focus.
 * Tab/Shift+Tab move focus between the input fields and the buttons.
-* Typing goes to the focused input field.
 * With an input field focused, Alt+hotkey presses a button, and Enter presses the default button.
 * With a button focused, the keys work as without input fields.
 
@@ -136,6 +139,7 @@ A panel is a framed area of a screen with a title.
 
 * A single-line frame in the base colors.
 * A title in the frame, without highlight.
+* 1 cell of padding on the left and right inside the frame. A panel may override this if that fits its design better.
 
 ## Tables
 
@@ -146,7 +150,7 @@ A table shows items in rows and columns.
 **Parts**
 
 * Column headers in the heading colors.
-* Rows, one per item; 1 cell between columns.
+* Rows, one per item; at least 1 cell between columns.
 * Optionally, a selection: then exactly one row is selected at all times.
 
 **States** (per row)
@@ -187,15 +191,32 @@ An input field lets the user enter or change a short text, such as a time or a p
 
 | State | Colors | Shows | Example |
 |---|---|---|---|
-| Normal | field | the value | ![A normal input field with its text cut with …](ui-guidelines-resources/input-field-normal.svg) |
-| Focused | selection | the value | ![A focused input field](ui-guidelines-resources/input-field-focused.svg) |
-| Editing | selection | the active input around the cursor, without `…` | ![An input field in edit mode with the cursor](ui-guidelines-resources/input-field-editing.svg) |
+| View mode, not focused | field | the value | ![A normal input field with its text cut with …](ui-guidelines-resources/input-field-normal.svg) |
+| View mode, focused | selection | the value | ![A focused input field](ui-guidelines-resources/input-field-focused.svg) |
+| Edit mode | selection | the active input around the cursor, without `…` | ![An input field in edit mode with the cursor](ui-guidelines-resources/input-field-editing.svg) |
 
 **Behavior**
 
-An input field is either showing its value or in edit mode. In edit mode the user changes the active input; the value only changes when the active input is accepted.
+An input field:
 
-When focused, not editing:
+* has focus or not
+* is in *view mode* or in *edit mode*
+* can have its view mode disabled by enabling the *edit on focus* property
+
+In view mode, the field shows its value. In edit mode the user can change the *active input* and the value only changes if the active input is *accepted*.
+
+Without focus, an input field is always in view mode.
+
+*With edit on focus*
+
+* Getting focus starts edit mode with the value as the active input, and the cursor at the end.
+* Keys work as in edit mode below, except:
+  * Enter and Esc bubble up to the containing window or screen.
+* Losing focus accepts the active input. If it's invalid, the container decides what happens.
+
+*Without edit on focus*
+
+In view mode, with focus:
 
 * Enter starts edit mode with the value as the active input, cursor at the end.
 * Typing starts edit mode with the typed character as the active input.
