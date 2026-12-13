@@ -214,3 +214,28 @@ fn sorting_on_quit_is_not_an_unsaved_change() {
     let mut app = app_with(yaml, date(2026, 11, 13));
     assert_eq!(ctrl(&mut app, 'q'), Outcome::Quit);
 }
+
+#[test]
+fn an_unsorted_day_starts_with_focus_on_its_first_period() {
+    // Given
+    let yaml = "days:\n  \"2026-11-02\":\n    regular_expected_working_time_in_minutes: 432\n    periods:\n      - { from: \"13:00\", to: \"17:00\", project: acme, notes: null, type: work }\n      - { from: \"09:00\", to: \"12:00\", project: acme, notes: null, type: work }\n";
+
+    // When
+    let app = app_with(yaml, date(2026, 11, 2));
+
+    // Then
+    assert_eq!(app.focus().period(), Some(0));
+}
+
+#[test]
+fn ctrl_s_keeps_focus_on_the_period_it_sorted() {
+    // Given the focus on the first period, from 13:00
+    let yaml = "days:\n  \"2026-11-02\":\n    regular_expected_working_time_in_minutes: 432\n    periods:\n      - { from: \"13:00\", to: \"17:00\", project: acme, notes: null, type: work }\n      - { from: \"09:00\", to: \"12:00\", project: acme, notes: null, type: work }\n";
+    let mut app = app_with(yaml, date(2026, 11, 2));
+
+    // When
+    ctrl(&mut app, 's');
+
+    // Then
+    assert_eq!(app.focus().period(), Some(1));
+}

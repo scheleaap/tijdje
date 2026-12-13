@@ -364,6 +364,21 @@ fn page_down_stops_at_the_bottom() {
 }
 
 #[test]
+fn keys_with_modifiers_do_not_scroll() {
+    // Given
+    let mut app = app_with_help();
+    screen(&mut app, SHORT);
+
+    // When
+    ctrl_key(&mut app, KeyCode::End);
+    ctrl_key(&mut app, KeyCode::Down);
+
+    // Then
+    assert_eq!(screen(&mut app, SHORT), scrolled(&[]));
+    assert_ne!(scrolled(&[KeyCode::Down]), scrolled(&[]));
+}
+
+#[test]
 fn keys_of_the_tracking_screen_do_nothing_while_the_help_window_is_open() {
     // Given
     let mut app = app_with_help();

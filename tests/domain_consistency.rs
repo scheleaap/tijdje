@@ -22,10 +22,10 @@ fn normalizing_removes_empty_periods_and_sorts_by_from() {
         Period::default(),
         period(900, Some(1200), Work),
     ]);
-    let moved = d.normalize();
+    let moved = d.periods.normalize();
     assert_eq!(
-        d.periods,
-        vec![
+        *d.periods,
+        [
             period(900, Some(1200), Work),
             period(1300, Some(1700), Work)
         ]
@@ -41,8 +41,8 @@ fn normalizing_a_sorted_day_changes_nothing() {
         period(1300, Some(1700), Work),
     ];
     let mut d = day(periods.clone());
-    assert_eq!(d.normalize(), vec![Some(0), Some(1)]);
-    assert_eq!(d.periods, periods);
+    assert_eq!(d.periods.normalize(), vec![Some(0), Some(1)]);
+    assert_eq!(*d.periods, periods);
 }
 
 fn problem(periods: Vec<Period>, date: Date) -> Option<(String, Vec<usize>)> {

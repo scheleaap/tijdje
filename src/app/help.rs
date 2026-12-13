@@ -1,6 +1,8 @@
 //! The Help window: every shortcut, grouped, shown over the Tracking screen.
 
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+
+use super::keys::Modifiers;
 
 /// A heading and its shortcuts, each a key and what it does.
 type Group = (&'static str, &'static [(&'static str, &'static str)]);
@@ -141,10 +143,22 @@ pub struct HelpWindow {
 }
 
 impl HelpWindow {
+    /// Handles a key while the window is open: F1, F2 and Esc close it, with
+    /// any modifiers; keys without modifiers scroll (see `scroll`). Returns
+    /// whether the key closes the window.
+    pub(super) fn handle_key(&mut self, key: KeyEvent) -> bool {
+        match key.code {
+            KeyCode::F(1) | KeyCode::F(2) | KeyCode::Esc => return true,
+            code if Modifiers::of(key) == Modifiers::None => self.scroll(code),
+            _ => {}
+        }
+        false
+    }
+
     /// Scrolls with ↑/↓ by a line, PgUp/PgDn by a page and Home/End to the
     /// top/bottom; other keys do nothing. Scrolling past the bottom is
     /// undone when the window is drawn.
-    pub fn scroll(&mut self, code: KeyCode) {
+    fn scroll(&mut self, code: KeyCode) {
         self.first_line = match code {
             KeyCode::Up => self.first_line.saturating_sub(1),
             KeyCode::Down => self.first_line.saturating_add(1),

@@ -58,6 +58,21 @@ fn alt_letters_toggle_period_types_from_any_field() {
 }
 
 #[test]
+fn ctrl_alt_s_on_a_period_toggles_sick_instead_of_saving() {
+    // Given
+    let (mut app, fs) = sample_on(date(2026, 11, 2));
+    let saved = fs.get(TIMESHEET);
+
+    // When
+    ctrl_alt_key(&mut app, KeyCode::Char('s'));
+
+    // Then
+    assert_eq!(first_period(&app).period_type, PeriodType::Sick);
+    assert!(app.has_unsaved_changes());
+    assert_eq!(fs.get(TIMESHEET), saved);
+}
+
+#[test]
 fn checking_an_absence_updates_the_figures_and_indicator() {
     // Given a first period without a project, so a vacation period stays consistent
     let yaml = r#"

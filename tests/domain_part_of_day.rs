@@ -136,7 +136,7 @@ fn setting_a_part_of_day_empties_the_times() {
     let mut d = day(vec![period(900, Some(1200), Work)]);
 
     // When
-    d.switch_extent(0, Extent::PartOfDay(SecondHalf));
+    d.periods.switch_extent(0, Extent::PartOfDay(SecondHalf));
 
     // Then
     assert_eq!(d.periods[0], part_of_day_period(SecondHalf, Work));
@@ -148,7 +148,7 @@ fn removing_the_part_of_day_leaves_empty_times() {
     let mut d = day(vec![with_notes(part_of_day_period(FullDay, Free), "x")]);
 
     // When
-    d.switch_extent(0, Extent::default());
+    d.periods.switch_extent(0, Extent::default());
 
     // Then
     assert_eq!(
@@ -169,7 +169,7 @@ fn removing_the_part_of_day_of_a_from_to_period_keeps_its_times() {
     let mut d = day(vec![period(900, Some(1200), Work)]);
 
     // When
-    d.switch_extent(0, Extent::default());
+    d.periods.switch_extent(0, Extent::default());
 
     // Then
     assert_eq!(d.periods[0], period(900, Some(1200), Work));
@@ -190,12 +190,12 @@ fn sorting_puts_full_day_first_half_from_to_periods_and_second_half_in_order() {
     ]);
 
     // When
-    let moved = d.normalize();
+    let moved = d.periods.normalize();
 
     // Then
     assert_eq!(
-        d.periods,
-        vec![
+        *d.periods,
+        [
             part_of_day_period(FullDay, Holiday),
             part_of_day_period(FirstHalf, Vacation),
             period(900, Some(1000), Work),
@@ -348,7 +348,7 @@ fn no_implied_break_next_to_a_part_of_day_period() {
     ]);
 
     // When
-    let implied = d.has_implied_break_after(0);
+    let implied = d.periods.has_implied_break_after(0);
 
     // Then
     assert!(!implied);
@@ -365,7 +365,7 @@ fn an_implied_break_skips_part_of_day_and_empty_periods_in_between() {
     ]);
 
     // When
-    let implied = d.implied_break_after(0);
+    let implied = d.periods.implied_break_after(0);
 
     // Then
     assert_eq!(implied, Some(period(1000, Some(1100), Break)));
@@ -381,7 +381,7 @@ fn no_implied_break_after_a_part_of_day_period_between_from_to_periods() {
     ]);
 
     // When
-    let implied = d.has_implied_break_after(1);
+    let implied = d.periods.has_implied_break_after(1);
 
     // Then
     assert!(!implied);
@@ -411,7 +411,7 @@ fn checking_an_absence_on_the_only_period_without_times_sets_a_full_day() {
         let mut d = day(vec![with_notes(Period::default(), "Ski trip")]);
 
         // When
-        d.toggle_period_type(0, absence);
+        d.periods.toggle_period_type(0, absence);
 
         // Then
         let expected = with_notes(part_of_day_period(FullDay, absence), "Ski trip");
@@ -425,7 +425,7 @@ fn checking_an_absence_never_fills_in_times() {
     let mut d = day(vec![without_project(period(800, None, Work))]);
 
     // When
-    d.toggle_period_type(0, Vacation);
+    d.periods.toggle_period_type(0, Vacation);
 
     // Then
     assert_eq!(d.periods[0], period(800, None, Vacation));
@@ -437,7 +437,7 @@ fn checking_an_absence_keeps_a_half() {
     let mut d = day(vec![without_project(part_of_day_period(FirstHalf, Work))]);
 
     // When
-    d.toggle_period_type(0, Sick);
+    d.periods.toggle_period_type(0, Sick);
 
     // Then
     assert_eq!(d.periods[0], part_of_day_period(FirstHalf, Sick));
@@ -449,7 +449,7 @@ fn no_full_day_when_the_day_has_more_periods() {
     let mut d = day(vec![Period::default(), period(900, Some(1000), Work)]);
 
     // When
-    d.toggle_period_type(0, Vacation);
+    d.periods.toggle_period_type(0, Vacation);
 
     // Then
     assert_eq!(d.periods[0].part_of_day(), None);
@@ -462,7 +462,7 @@ fn checking_break_or_free_sets_no_full_day() {
         let mut d = day(vec![Period::default()]);
 
         // When
-        d.toggle_period_type(0, period_type);
+        d.periods.toggle_period_type(0, period_type);
 
         // Then
         assert_eq!(d.periods[0].part_of_day(), None, "{period_type:?}");
@@ -478,7 +478,7 @@ fn checking_an_absence_on_a_period_with_a_project_sets_no_full_day() {
     }]);
 
     // When
-    d.toggle_period_type(0, Vacation);
+    d.periods.toggle_period_type(0, Vacation);
 
     // Then: checked, but without a full day.
     assert_eq!(d.periods[0].period_type, Vacation);
@@ -489,10 +489,10 @@ fn checking_an_absence_on_a_period_with_a_project_sets_no_full_day() {
 fn unchecking_the_absence_removes_the_full_day_and_keeps_the_notes() {
     // Given
     let mut d = day(vec![with_notes(Period::default(), "Ski trip")]);
-    d.toggle_period_type(0, Vacation);
+    d.periods.toggle_period_type(0, Vacation);
 
     // When
-    d.toggle_period_type(0, Vacation);
+    d.periods.toggle_period_type(0, Vacation);
 
     // Then
     assert_eq!(d.periods[0], with_notes(Period::default(), "Ski trip"));
@@ -504,7 +504,7 @@ fn unchecking_keeps_a_half() {
     let mut d = day(vec![part_of_day_period(SecondHalf, Vacation)]);
 
     // When
-    d.toggle_period_type(0, Vacation);
+    d.periods.toggle_period_type(0, Vacation);
 
     // Then
     assert_eq!(
@@ -522,7 +522,7 @@ fn unchecking_keeps_the_full_day_when_the_day_has_more_periods() {
     ]);
 
     // When
-    d.toggle_period_type(0, Vacation);
+    d.periods.toggle_period_type(0, Vacation);
 
     // Then
     assert_eq!(
@@ -537,7 +537,7 @@ fn unchecking_never_clears_times() {
     let mut d = day(vec![period(900, Some(1612), Vacation)]);
 
     // When
-    d.toggle_period_type(0, Vacation);
+    d.periods.toggle_period_type(0, Vacation);
 
     // Then
     assert_eq!(d.periods[0], without_project(period(900, Some(1612), Work)));
@@ -547,10 +547,10 @@ fn unchecking_never_clears_times() {
 fn switching_between_absences_keeps_the_full_day() {
     // Given
     let mut d = day(vec![Period::default()]);
-    d.toggle_period_type(0, Vacation);
+    d.periods.toggle_period_type(0, Vacation);
 
     // When
-    d.toggle_period_type(0, Sick);
+    d.periods.toggle_period_type(0, Sick);
 
     // Then
     assert_eq!(d.periods[0], part_of_day_period(FullDay, Sick));
@@ -569,7 +569,7 @@ fn chaining_skips_part_of_day_and_empty_periods() {
     ]);
 
     // When
-    d.set_to(0, time(1215));
+    d.periods.set_to(0, time(1215));
 
     // Then
     assert_eq!(d.periods[3].from(), time(1215));
@@ -587,7 +587,7 @@ fn chaining_stops_at_the_next_from_to_period() {
     ]);
 
     // When
-    d.set_to(0, time(1215));
+    d.periods.set_to(0, time(1215));
 
     // Then
     assert_eq!(d.periods[2].from(), time(1200));

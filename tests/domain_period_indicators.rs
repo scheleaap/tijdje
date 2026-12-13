@@ -9,7 +9,7 @@ fn gap_before_the_next_period_is_an_implied_break() {
         period(900, Some(1200), Work),
         period(1230, Some(1700), Work),
     ]);
-    assert!(d.has_implied_break_after(0));
+    assert!(d.periods.has_implied_break_after(0));
 }
 
 #[test]
@@ -21,7 +21,7 @@ fn gap_between_a_work_and_a_free_period_is_an_implied_break() {
     ]);
 
     // When
-    let implied = d.has_implied_break_after(0);
+    let implied = d.periods.has_implied_break_after(0);
 
     // Then
     assert!(implied);
@@ -33,7 +33,7 @@ fn consecutive_periods_have_no_implied_break() {
         period(900, Some(1200), Work),
         period(1200, Some(1700), Work),
     ]);
-    assert!(!d.has_implied_break_after(0));
+    assert!(!d.periods.has_implied_break_after(0));
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn last_period_has_no_implied_break() {
         period(900, Some(1200), Work),
         period(1230, Some(1700), Work),
     ]);
-    assert!(!d.has_implied_break_after(1));
+    assert!(!d.periods.has_implied_break_after(1));
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn open_period_has_no_implied_break() {
         period(900, None, Work),
         period(1230, Some(1700), Work),
     ]);
-    assert!(!d.has_implied_break_after(0));
+    assert!(!d.periods.has_implied_break_after(0));
 }
 
 #[test]
@@ -68,7 +68,7 @@ fn new_period_starts_where_the_last_one_ended() {
         period(900, Some(1200), Work),
         period(1230, Some(1500), Work),
     ]);
-    let index = d.add_period();
+    let index = d.periods.add();
     assert_eq!(index, 2);
     assert_eq!(d.periods[2], without_project(period(1500, None, Work)));
 }
@@ -76,14 +76,14 @@ fn new_period_starts_where_the_last_one_ended() {
 #[test]
 fn new_period_after_an_open_period_has_an_empty_from() {
     let mut d = day(vec![period(900, None, Work)]);
-    d.add_period();
+    d.periods.add();
     assert_eq!(d.periods[1].from(), None);
 }
 
 #[test]
 fn first_period_of_an_empty_day_has_an_empty_from() {
     let mut d = day(vec![]);
-    assert_eq!(d.add_period(), 0);
+    assert_eq!(d.periods.add(), 0);
     assert_eq!(d.periods[0].from(), None);
     assert_eq!(d.periods[0].to(), None);
 }
@@ -111,10 +111,10 @@ fn the_implied_break_runs_from_the_end_of_a_period_to_the_start_of_the_next() {
         period(900, Some(1200), Work),
         period(1230, Some(1700), Work),
     ]);
-    let implied = d.implied_break_after(0).unwrap();
+    let implied = d.periods.implied_break_after(0).unwrap();
     assert_eq!(
         implied,
         period(1200, Some(1230), tijdje::domain::PeriodType::Break)
     );
-    assert_eq!(d.implied_break_after(1), None);
+    assert_eq!(d.periods.implied_break_after(1), None);
 }

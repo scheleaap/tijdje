@@ -1,12 +1,21 @@
 //! The "Go to date" dialog: an input field for a date and the buttons Go,
 //! Today and Cancel.
 
+use jiff::civil::Date;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
-use super::{Modifiers, active_input::ActiveInput, dialog::Dialog};
+use crate::{
+    app::{
+        active_input::ActiveInput,
+        dialog::Dialog,
+        field_clipboard::FieldClipboard,
+        keys::{Modifiers, one_line},
+    },
+    domain::calendar,
+};
 
 /// The date formats the input field takes, as shown to the user.
-pub const DATE_FORMATS: &str = "YYYY-MM-DD, DD MMM or DD MMM YYYY";
+const DATE_FORMATS: &str = "YYYY-MM-DD, DD MMM or DD MMM YYYY";
 
 /// A button of the dialog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,15 +25,23 @@ pub enum GoToDateButton {
     Cancel,
 }
 
-/// What the user chose in the dialog.
+/// What the Tracking screen must do after a key in the dialog.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum GoToDateAction {
-    /// Go to the date typed as this text.
-    Go(String),
-    /// Go to today.
-    Today,
+pub enum GoToDateOutcome {
+    /// Keep the dialog open and show this notification.
+    Notify(String),
     /// Close the dialog without going anywhere.
     Cancel,
+    /// Close the dialog and go to this day.
+    GoTo(Date),
+}
+
+fn invalid_date_message(text: &str) -> String {
+    if text.is_empty() {
+        format!("Type a date ({DATE_FORMATS})")
+    } else {
+        format!("{text} is not a valid date ({DATE_FORMATS})")
+    }
 }
 
 /// The dialog's state: the typed date, and whether the input field or one of
@@ -59,15 +76,79 @@ impl GoToDate {
         }
     }
 
-    /// Handles a key as in Midnight Commander's dialogs: Tab/Shift+Tab move
-    /// focus between the input field and the buttons; typing goes to the
-    /// focused input field; Alt and a button's first letter choose that
-    /// button, and so does the plain letter while a button has focus; ←/→
-    /// move between buttons; Enter presses the focused button, or Go in the
-    /// input field; Esc cancels. Returns the choice, if any.
-    pub fn handle_key(&mut self, key: KeyEvent) -> Option<GoToDateAction> {
+    /// Handles a key while the dialog is open. Ctrl+C/Ctrl+V copy and paste
+    /// the input field's text while it has focus, as in other input fields;
+    /// the dialog itself handles all other keys. Returns what the Tracking screen must do,
+    /// if anything.
+    pub fn handle_key(
+        &mut self,
+        key: KeyEvent,
+        clipboard: &mut FieldClipboard,
+        today: Date,
+    ) -> Option<GoToDateOutcome> {
+        match (key.code, Modifiers::of(key)) {
+            (KeyCode::Char('c'), Modifiers::Ctrl) => self.copy(clipboard),
+            (KeyCode::Char('v'), Modifiers::Ctrl) => self.paste(clipboard),
+            _ => self
+                .handle_dialog_key(key)
+                .map(|button| self.press(button, today)),
+        }
+    }
+
+    /// Copies the typed date (Ctrl+C).
+    fn copy(&self, clipboard: &mut FieldClipboard) -> Option<GoToDateOutcome> {
+        if !self.input_focused {
+            return None;
+        }
+        let copied = clipboard.copy(&self.input.text());
+        copied
+            .err()
+            .map(|message| GoToDateOutcome::Notify(message.to_owned()))
+    }
+
+    /// Replaces the typed date with the clipboard text, on one line (Ctrl+V).
+    /// It doesn't go to the date yet.
+    fn paste(&mut self, clipboard: &mut FieldClipboard) -> Option<GoToDateOutcome> {
+        if !self.input_focused {
+            return None;
+        }
+        match clipboard.trimmed_text() {
+            Ok(text) => {
+                self.input = ActiveInput::with_text(&one_line(&text));
+                None
+            }
+            Err(message) => Some(GoToDateOutcome::Notify(message.to_owned())),
+        }
+    }
+
+    /// Returns what pressing `button` means. A typed date on a weekend, like today on
+    /// a weekend, means the Friday before. An invalid date keeps the dialog
+    /// open, with a notification, so it can be fixed.
+    fn press(&self, button: GoToDateButton, today: Date) -> GoToDateOutcome {
+        let date = match button {
+            GoToDateButton::Go => {
+                let text = self.input.text();
+                match calendar::parse_date(&text, today) {
+                    Some(date) => date,
+                    None => return GoToDateOutcome::Notify(invalid_date_message(text.trim())),
+                }
+            }
+            GoToDateButton::Today => today,
+            GoToDateButton::Cancel => return GoToDateOutcome::Cancel,
+        };
+        GoToDateOutcome::GoTo(calendar::weekday_on_or_before(date))
+    }
+
+    /// Handles keys for the dialog itself, as in Midnight Commander's dialogs:
+    /// Tab/Shift+Tab move focus between the input field and the buttons;
+    /// typing goes to the focused input field; Alt and a button's first
+    /// letter choose that button, and so does the plain letter while a button
+    /// has focus; ←/→ move between buttons; Enter presses the focused button,
+    /// or Go in the input field; Esc cancels. Returns the chosen button, if
+    /// any.
+    fn handle_dialog_key(&mut self, key: KeyEvent) -> Option<GoToDateButton> {
         let modifiers = Modifiers::of(key);
-        let button = match (key.code, modifiers) {
+        match (key.code, modifiers) {
             (KeyCode::Esc, _) => Some(GoToDateButton::Cancel),
             (KeyCode::Tab, Modifiers::None) => self.move_focus(1),
             (KeyCode::BackTab, Modifiers::None) => self.move_focus(self.dialog.button_count()),
@@ -75,8 +156,7 @@ impl GoToDate {
             _ if self.input_focused => self.handle_input_key(key, modifiers),
             (code, Modifiers::None) => self.handle_button_key(code),
             _ => None,
-        };
-        button.map(|button| self.action(button))
+        }
     }
 
     /// Keys while the input field has focus: Enter means Go, other keys edit
@@ -125,20 +205,6 @@ impl GoToDate {
         self.input_focused = next == 0;
         self.dialog.select(next.saturating_sub(1));
         None
-    }
-
-    /// What pressing `button` means; Go carries the typed text.
-    fn action(&self, button: GoToDateButton) -> GoToDateAction {
-        match button {
-            GoToDateButton::Go => GoToDateAction::Go(self.input.text()),
-            GoToDateButton::Today => GoToDateAction::Today,
-            GoToDateButton::Cancel => GoToDateAction::Cancel,
-        }
-    }
-
-    /// The input field while it has focus, for copying and pasting.
-    pub fn focused_input(&mut self) -> Option<&mut ActiveInput> {
-        self.input_focused.then_some(&mut self.input)
     }
 
     /// The selected button as shown: none while the input field has focus.

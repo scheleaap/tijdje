@@ -4,7 +4,7 @@ use common::*;
 use jiff::civil::date;
 use ratatui::crossterm::event::KeyCode;
 use tijdje::{
-    app::{App, Field},
+    app::{App, Field, Outcome},
     domain::{Period, PeriodType, TimeOfDay},
 };
 
@@ -148,6 +148,19 @@ fn without_a_clipboard_a_message_says_so() {
 }
 
 #[test]
+fn copying_without_a_clipboard_says_so() {
+    // Given
+    let mut app = monday_with(&FakeClipboard::default());
+    app.set_clipboard(Box::new(tijdje::clipboard::NoClipboard));
+
+    // When
+    ctrl(&mut app, 'c');
+
+    // Then
+    assert!(screen(&mut app).contains("The clipboard is not available"));
+}
+
+#[test]
 fn a_one_digit_hour_is_padded() {
     let clipboard = FakeClipboard::with("9:35");
     let mut app = monday_with(&clipboard);
@@ -170,4 +183,82 @@ fn an_empty_clipboard_says_so_and_changes_nothing() {
     ctrl(&mut app, 'v');
     assert_eq!(first_period(&app).from(), TimeOfDay::new(8, 45));
     assert!(screen(&mut app).contains("The clipboard is empty"));
+}
+
+#[test]
+fn ctrl_c_does_nothing_while_the_help_window_is_open() {
+    // Given
+    let clipboard = FakeClipboard::with("1111");
+    let mut app = monday_with(&clipboard);
+    press(&mut app, KeyCode::F(1));
+
+    // When
+    ctrl(&mut app, 'c');
+
+    // Then
+    assert_eq!(clipboard.text().as_deref(), Some("1111"));
+}
+
+#[test]
+fn ctrl_v_does_nothing_while_the_help_window_is_open() {
+    // Given
+    let clipboard = FakeClipboard::with("1111");
+    let mut app = monday_with(&clipboard);
+    press(&mut app, KeyCode::F(1));
+
+    // When
+    ctrl(&mut app, 'v');
+
+    // Then
+    assert_eq!(first_period(&app).from(), TimeOfDay::new(8, 45));
+}
+
+/// Opens the dialog asking whether to delete the first period.
+fn monday_asking_to_delete(clipboard: &FakeClipboard) -> App {
+    let mut app = monday_with(clipboard);
+    ctrl_key(&mut app, KeyCode::Delete);
+    app
+}
+
+#[test]
+fn ctrl_v_does_nothing_while_the_delete_dialog_is_open() {
+    // Given
+    let clipboard = FakeClipboard::with("1111");
+    let mut app = monday_asking_to_delete(&clipboard);
+
+    // When
+    ctrl(&mut app, 'v');
+
+    // Then
+    assert_eq!(clipboard.text().as_deref(), Some("1111"));
+    assert_eq!(first_period(&app).from(), TimeOfDay::new(8, 45));
+    assert!(screen(&mut app).contains("─ Delete period ─"));
+}
+
+#[test]
+fn ctrl_q_does_nothing_while_the_delete_dialog_is_open() {
+    // Given
+    let clipboard = FakeClipboard::with("1111");
+    let mut app = monday_asking_to_delete(&clipboard);
+
+    // When
+    let outcome = ctrl(&mut app, 'q');
+
+    // Then
+    assert_eq!(outcome, Outcome::Continue);
+    assert!(screen(&mut app).contains("─ Delete period ─"));
+}
+
+#[test]
+fn f1_does_nothing_while_the_delete_dialog_is_open() {
+    // Given
+    let clipboard = FakeClipboard::with("1111");
+    let mut app = monday_asking_to_delete(&clipboard);
+
+    // When
+    press(&mut app, KeyCode::F(1));
+
+    // Then
+    assert!(!app.shows_help());
+    assert!(screen(&mut app).contains("─ Delete period ─"));
 }

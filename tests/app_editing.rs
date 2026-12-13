@@ -326,6 +326,41 @@ fn delete_dialog_can_be_canceled() {
 }
 
 #[test]
+fn ctrl_s_does_nothing_while_the_delete_dialog_is_open() {
+    // Given: Mon 2 Nov with its first From changed, asking to delete
+    let (mut app, fs) = sample_on(date(2026, 11, 2));
+    type_text(&mut app, "0815");
+    press(&mut app, KeyCode::Enter);
+    ctrl_key(&mut app, KeyCode::Delete);
+
+    // When
+    ctrl(&mut app, 's');
+
+    // Then
+    assert!(app.has_unsaved_changes());
+    assert_eq!(fs.get(TIMESHEET).as_deref(), Some(SAMPLE));
+    let screen = rows(&render(&mut app, 120, 24)).join("\n");
+    assert!(screen.contains("─ Delete period ─"));
+}
+
+#[test]
+fn ctrl_z_does_nothing_while_the_delete_dialog_is_open() {
+    // Given: Mon 2 Nov with its first From changed, asking to delete
+    let (mut app, _fs) = sample_on(date(2026, 11, 2));
+    type_text(&mut app, "0815");
+    press(&mut app, KeyCode::Enter);
+    ctrl_key(&mut app, KeyCode::Delete);
+
+    // When
+    ctrl(&mut app, 'z');
+
+    // Then
+    assert_eq!(period_at(&app, 0).from(), TimeOfDay::new(8, 15));
+    let screen = rows(&render(&mut app, 120, 24)).join("\n");
+    assert!(screen.contains("─ Delete period ─"));
+}
+
+#[test]
 fn delete_dialog_buttons_are_chosen_with_arrows_and_enter() {
     let mut app = app_on_monday();
     ctrl_key(&mut app, KeyCode::Delete);

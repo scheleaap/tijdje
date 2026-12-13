@@ -389,6 +389,32 @@ fn right_panel_scrolls_to_keep_the_focused_period_visible() {
 }
 
 #[test]
+fn another_day_shows_its_period_list_from_the_top() {
+    // Given: Mon 2 Nov with ten periods, the fourth open on a past day, and
+    // Tue 3 Nov with ten periods, scrolled down to its last one.
+    let mut monday: Vec<String> = (0..10).map(|i| hourly_period(8 + i)).collect();
+    monday[3] = "{ from: \"11:00\", to: null, project: acme, notes: null, type: work }".to_string();
+    let monday = one_day_yaml("2026-11-02", &monday);
+    let tuesday = hourly_periods_yaml("2026-11-03", 10);
+    let yaml = format!("{tuesday}{}", monday.trim_start_matches("days:\n"));
+    let mut app = app_with(&yaml, date(2026, 11, 3));
+    for _ in 0..9 {
+        press(&mut app, KeyCode::Down);
+    }
+    let screen = rows(&render(&mut app, 120, 24)).join("\n");
+    assert!(!screen.contains("0800 0900"), "{screen}");
+
+    // When: the check on saving sends us to Monday's open period.
+    ctrl(&mut app, 's');
+    press(&mut app, KeyCode::Enter);
+
+    // Then
+    assert_eq!(app.selected_day(), date(2026, 11, 2));
+    let screen = rows(&render(&mut app, 120, 24)).join("\n");
+    assert!(screen.contains("0800 0900"), "{screen}");
+}
+
+#[test]
 fn left_and_right_move_between_fields_and_stop_at_the_period_edges() {
     let mut app = app_with(SAMPLE, date(2026, 11, 2));
     press(&mut app, KeyCode::Right);

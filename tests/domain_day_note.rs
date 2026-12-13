@@ -17,7 +17,7 @@ fn day_with_only_a_note() -> Day {
 
 fn day_with_a_period() -> Day {
     Day {
-        periods: vec![period(900, Some(1200), PeriodType::Work)],
+        periods: vec![period(900, Some(1200), PeriodType::Work)].into(),
         ..Day::default()
     }
 }
@@ -77,7 +77,7 @@ fn a_day_with_a_period_has_content() {
 fn a_day_without_a_note_and_with_only_empty_periods_has_no_content() {
     // Given
     let day = Day {
-        periods: vec![Period::default()],
+        periods: vec![Period::default()].into(),
         ..Day::default()
     };
 

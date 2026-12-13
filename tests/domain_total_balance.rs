@@ -10,7 +10,7 @@ use tijdje::domain::{Day, Minutes, Period, PeriodType, Timesheet};
 fn timesheet() -> Timesheet {
     let day = |p: Period| Day {
         regular_expected_working_time: Some(Minutes(432)),
-        periods: vec![p],
+        periods: vec![p].into(),
         ..Day::default()
     };
     Timesheet {
@@ -97,7 +97,7 @@ fn free_time_beyond_the_overtime_makes_the_total_balance_negative() {
         date(2026, 11, 3),
         Day {
             regular_expected_working_time: Some(Minutes(432)),
-            periods: vec![period(900, Some(1612), PeriodType::Free)],
+            periods: vec![period(900, Some(1612), PeriodType::Free)].into(),
             ..Day::default()
         },
     );
@@ -118,7 +118,7 @@ fn total_balance_skips_weekends() {
         date(2026, 11, 6),
         Day {
             regular_expected_working_time: Some(Minutes(432)),
-            periods: vec![period(900, Some(1612), PeriodType::Work)],
+            periods: vec![period(900, Some(1612), PeriodType::Work)].into(),
             ..Day::default()
         },
     );
@@ -136,11 +136,13 @@ fn empty_timesheet_has_no_balances() {
 
 fn with_open_period(mut t: Timesheet, on: Date) -> Timesheet {
     // After the day's last period, so it doesn't overlap.
-    t.days
-        .get_mut(&on)
-        .unwrap()
+    let day = t.days.get_mut(&on).unwrap();
+    day.periods = day
         .periods
-        .push(period(1700, None, PeriodType::Work));
+        .iter()
+        .cloned()
+        .chain([period(1700, None, PeriodType::Work)])
+        .collect();
     t
 }
 
@@ -175,7 +177,8 @@ fn days_before_the_first_recorded_day_and_future_days_are_not_warned() {
 }
 
 fn with_periods(mut t: Timesheet, on: Date, periods: Vec<Period>) -> Timesheet {
-    t.day_mut(on).periods.extend(periods);
+    let day = t.day_mut(on);
+    day.periods = day.periods.iter().cloned().chain(periods).collect();
     t
 }
 

@@ -4,6 +4,12 @@ Recording the working time of a consultant, per weekday, assigned to projects.
 
 ## Language
 
+**Timesheet**:
+All recorded days, each with its periods, day note and regular expected working time. The complete time-tracking record, regardless of how it's stored or edited.
+
+**Document**:
+The contents of the open file (the timesheet, and later the projects next to it) plus what happened to them in this session: undo/redo history, changed days and unsaved changes.
+
 **Day**:
 A weekday (Monday–Friday) for which periods can be recorded.
 

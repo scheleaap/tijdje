@@ -401,7 +401,7 @@ pub fn row_index(rows: &[String], text: &str) -> usize {
 pub fn day(periods: Vec<Period>) -> Day {
     Day {
         regular_expected_working_time: Some(Minutes(432)),
-        periods,
+        periods: periods.into(),
         ..Day::default()
     }
 }

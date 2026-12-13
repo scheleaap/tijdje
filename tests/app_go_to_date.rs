@@ -3,7 +3,10 @@ mod common;
 use common::*;
 use jiff::civil::date;
 use ratatui::{crossterm::event::KeyCode, style::Color};
-use tijdje::app::App;
+use tijdje::{
+    app::{App, Outcome},
+    domain::TimeOfDay,
+};
 
 /// The dialog's label above its input field: shown only while the dialog is open.
 const DIALOG_LABEL: &str = "Date (YYYY-MM-DD, DD MMM or DD MMM YYYY):";
@@ -480,4 +483,52 @@ fn going_to_a_date_out_of_view_lays_out_the_day_list_as_on_startup() {
         // Then
         assert_eq!(first_listed_day(&mut app), first, "{target}");
     }
+}
+
+#[test]
+fn ctrl_q_does_nothing_while_the_dialog_is_open() {
+    // Given
+    let mut app = app_with(SAMPLE, date(2026, 11, 12));
+    ctrl(&mut app, 'g');
+
+    // When
+    let outcome = ctrl(&mut app, 'q');
+
+    // Then
+    assert_eq!(outcome, Outcome::Continue);
+    assert!(screen(&mut app).contains(DIALOG_LABEL));
+}
+
+#[test]
+fn ctrl_s_does_nothing_while_the_dialog_is_open() {
+    // Given: Mon 2 Nov with its first From changed
+    let (mut app, fs) = sample_on(date(2026, 11, 2));
+    type_text(&mut app, "0815");
+    press(&mut app, KeyCode::Enter);
+    ctrl(&mut app, 'g');
+
+    // When
+    ctrl(&mut app, 's');
+
+    // Then
+    assert!(app.has_unsaved_changes());
+    assert_eq!(fs.get(TIMESHEET).as_deref(), Some(SAMPLE));
+    assert!(screen(&mut app).contains(DIALOG_LABEL));
+}
+
+#[test]
+fn ctrl_z_does_nothing_while_the_dialog_is_open() {
+    // Given: Mon 2 Nov with its first From changed
+    let (mut app, _fs) = sample_on(date(2026, 11, 2));
+    type_text(&mut app, "0815");
+    press(&mut app, KeyCode::Enter);
+    ctrl(&mut app, 'g');
+
+    // When
+    ctrl(&mut app, 'z');
+
+    // Then
+    let day = app.timesheet().day(date(2026, 11, 2));
+    assert_eq!(day.periods[0].from(), TimeOfDay::new(8, 15));
+    assert!(screen(&mut app).contains(DIALOG_LABEL));
 }

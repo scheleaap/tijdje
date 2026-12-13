@@ -2,7 +2,7 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
-use super::Modifiers;
+use super::keys::Modifiers;
 use crate::words;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

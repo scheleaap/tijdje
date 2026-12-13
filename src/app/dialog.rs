@@ -1,10 +1,12 @@
-//! Dialogs that ask the user to choose between labeled buttons.
+//! Dialogs that ask the user to choose between labeled buttons, and the
+//! app-wide ones: saving before quitting, a file changed on disk and an
+//! inconsistent day. A screen builds its own dialogs with the same `Dialog`.
 
 use ratatui::crossterm::event::KeyCode;
 
+/// A button of an app-wide dialog: a step that the check flow carries out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DialogAction {
-    DeletePeriod,
+pub enum FlowAction {
     GoToDay,
     SaveAnyway,
     QuitAnyway,
@@ -14,9 +16,17 @@ pub enum DialogAction {
     Cancel,
 }
 
+/// What the consistency-check dialog's middle button continues with,
+/// regardless of the failing day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Anyway {
+    Save,
+    Quit,
+}
+
 /// A dialog with labeled buttons, each standing for an action of type `A`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Dialog<A = DialogAction> {
+pub struct Dialog<A> {
     /// A short title, shown in the frame.
     pub title: &'static str,
     /// The full text, shown inside and wrapped if needed.
@@ -68,65 +78,11 @@ impl<A: Copy> Dialog<A> {
             })
             .map(|&(_, action)| action)
     }
-}
 
-impl Dialog {
-    /// Asks to delete the period with times `label`, e.g. `0845–1230`.
-    pub fn delete_period(label: &str) -> Self {
-        Self {
-            title: "Delete period",
-            message: format!("Delete period {label}?"),
-            buttons: vec![
-                ("Delete", DialogAction::DeletePeriod),
-                ("Cancel", DialogAction::Cancel),
-            ],
-            selected: 0,
-        }
-    }
-
-    pub fn save_before_quitting() -> Self {
-        Self {
-            title: "Quit",
-            message: "Save before quitting?".to_owned(),
-            buttons: vec![
-                ("Save", DialogAction::Save),
-                ("Don't save", DialogAction::DontSave),
-                ("Cancel", DialogAction::Cancel),
-            ],
-            selected: 0,
-        }
-    }
-
-    pub fn file_changed_on_disk() -> Self {
-        Self {
-            title: "File changed",
-            message: "The file changed on disk since it was loaded or saved.".to_owned(),
-            buttons: vec![
-                ("Overwrite", DialogAction::Overwrite),
-                ("Cancel", DialogAction::Cancel),
-            ],
-            selected: 0,
-        }
-    }
-
-    /// A day fails the consistency check; `anyway` is the button that
-    /// continues regardless ("Save anyway" or "Quit anyway").
-    pub fn inconsistent_day(problem: String, anyway: (&'static str, DialogAction)) -> Self {
-        Self {
-            title: "Consistency",
-            message: problem,
-            buttons: vec![
-                ("Go to day", DialogAction::GoToDay),
-                anyway,
-                ("Cancel", DialogAction::Cancel),
-            ],
-            selected: 0,
-        }
-    }
-
-    /// ←/→ select a button, Enter or a button's first letter chooses it, and
-    /// Esc cancels. Returns the chosen action, if any.
-    pub fn handle_key(&mut self, code: KeyCode) -> Option<DialogAction> {
+    /// Handles a key: ←/→ select a button, Enter or a button's first letter
+    /// chooses it, and Esc chooses `cancel`, the action that stands for
+    /// dismissing the dialog. Returns the chosen action, if any.
+    pub fn handle_key(&mut self, code: KeyCode, cancel: A) -> Option<A> {
         match code {
             KeyCode::Left => {
                 self.select_previous();
@@ -137,9 +93,56 @@ impl Dialog {
                 None
             }
             KeyCode::Enter => Some(self.selected_action()),
-            KeyCode::Esc => Some(DialogAction::Cancel),
+            KeyCode::Esc => Some(cancel),
             KeyCode::Char(c) => self.action_for_letter(c),
             _ => None,
+        }
+    }
+}
+
+impl Dialog<FlowAction> {
+    pub fn save_before_quitting() -> Self {
+        Self {
+            title: "Quit",
+            message: "Save before quitting?".to_owned(),
+            buttons: vec![
+                ("Save", FlowAction::Save),
+                ("Don't save", FlowAction::DontSave),
+                ("Cancel", FlowAction::Cancel),
+            ],
+            selected: 0,
+        }
+    }
+
+    pub fn file_changed_on_disk() -> Self {
+        Self {
+            title: "File changed",
+            message: "The file changed on disk since it was loaded or saved.".to_owned(),
+            buttons: vec![
+                ("Overwrite", FlowAction::Overwrite),
+                ("Cancel", FlowAction::Cancel),
+            ],
+            selected: 0,
+        }
+    }
+
+    /// Returns the dialog for a day that fails the consistency check, showing
+    /// `problem`; `anyway` chooses the button that continues regardless
+    /// ("Save anyway" or "Quit anyway").
+    pub fn inconsistent_day(problem: String, anyway: Anyway) -> Self {
+        let anyway = match anyway {
+            Anyway::Save => ("Save anyway", FlowAction::SaveAnyway),
+            Anyway::Quit => ("Quit anyway", FlowAction::QuitAnyway),
+        };
+        Self {
+            title: "Consistency",
+            message: problem,
+            buttons: vec![
+                ("Go to day", FlowAction::GoToDay),
+                anyway,
+                ("Cancel", FlowAction::Cancel),
+            ],
+            selected: 0,
         }
     }
 }

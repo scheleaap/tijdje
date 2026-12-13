@@ -9,7 +9,8 @@ fn worked_time_sums_work_periods() {
         periods: vec![
             period(900, Some(1200), PeriodType::Work),
             period(1300, Some(1612), PeriodType::Work),
-        ],
+        ]
+        .into(),
         ..Day::default()
     };
     assert_eq!(day.worked_time(), Minutes(372)); // 3h00m + 3h12m
@@ -24,7 +25,8 @@ fn worked_time_excludes_non_working_periods() {
             period(1230, Some(1400), PeriodType::Sick),
             period(1400, Some(1500), PeriodType::Vacation),
             period(1500, Some(1600), PeriodType::Holiday),
-        ],
+        ]
+        .into(),
         ..Day::default()
     };
     assert_eq!(day.worked_time(), Minutes(240));
@@ -36,7 +38,8 @@ fn worked_time_excludes_open_periods() {
         periods: vec![
             period(800, Some(1000), PeriodType::Work),
             period(1000, None, PeriodType::Work),
-        ],
+        ]
+        .into(),
         ..Day::default()
     };
     assert_eq!(day.worked_time(), Minutes(120));
@@ -49,7 +52,8 @@ fn worked_time_excludes_free_periods() {
         periods: vec![
             period(900, Some(1200), PeriodType::Work),
             period(1300, Some(1500), PeriodType::Free),
-        ],
+        ]
+        .into(),
         ..Day::default()
     };
 

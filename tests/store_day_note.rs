@@ -73,7 +73,7 @@ fn writes_the_day_note_after_the_regular_expected_working_time() {
     let timesheet = timesheet_with(Day {
         regular_expected_working_time: Some(Minutes(432)),
         day_note: Some("Team \"day\"".to_owned()),
-        periods: vec![period(900, Some(1200), PeriodType::Work)],
+        periods: vec![period(900, Some(1200), PeriodType::Work)].into(),
     });
 
     // When
@@ -91,7 +91,7 @@ fn writes_the_day_note_after_the_regular_expected_working_time() {
 fn writes_an_empty_day_note_as_null() {
     // Given
     let timesheet = timesheet_with(Day {
-        periods: vec![period(900, Some(1200), PeriodType::Work)],
+        periods: vec![period(900, Some(1200), PeriodType::Work)].into(),
         ..Day::default()
     });
 
@@ -108,7 +108,7 @@ fn writes_a_day_with_only_a_day_note() {
     let timesheet = timesheet_with(Day {
         regular_expected_working_time: Some(Minutes(432)),
         day_note: Some("Team day".to_owned()),
-        periods: vec![],
+        periods: vec![].into(),
     });
 
     // When

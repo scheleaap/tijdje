@@ -1,11 +1,16 @@
 //! Timesheet domain: pure rules, no I/O.
 
 pub mod calendar;
+mod consistency;
+mod period_type;
+mod project_suggestion;
 mod time;
 mod timesheet;
 
+pub use consistency::{ConsistencyProblem, InconsistentDay};
+pub use period_type::{Absence, PeriodType};
 pub use time::{Minutes, TimeOfDay};
 pub use timesheet::{
-    Absence, ConsistencyProblem, Day, DayIndicator, Extent, ExtentKind, InconsistentDay, PartOfDay,
-    Period, PeriodIndicator, PeriodType, Timesheet, WORK_UNTIL_TARGET,
+    Day, DayIndicator, Extent, ExtentKind, PartOfDay, Period, PeriodIndicator, Periods, Timesheet,
+    WORK_UNTIL_TARGET,
 };

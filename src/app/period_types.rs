@@ -34,7 +34,7 @@ pub(super) struct PeriodTypeView {
 /// Notes, in Tab order and on screen). Work has no checkbox.
 ///
 /// Adding a period type takes an entry here, after the domain's table in
-/// `domain::timesheet`; the Help window's Alt-key line is written by hand.
+/// `domain::period_type`; the Help window's Alt-key line is written by hand.
 pub(super) const PERIOD_TYPE_VIEWS: [PeriodTypeView; 5] = [
     PeriodTypeView {
         non_working_type: NonWorkingType(PeriodType::Break),

@@ -92,7 +92,7 @@ The domain is kept free of I/O so its rules can be tested directly. I/O is split
 | — | File access (`FileSystem`, injectable) | Provided | Rust trait |
 | — | Timesheet model | Required | Domain |
 
-**Source location:** `src/store.rs`
+**Source location:** `src/store/`
 
 ### Terminal — Black-box
 

@@ -36,8 +36,8 @@ fn reads_each_part_of_day() {
 
         // Then
         assert_eq!(
-            timesheet.days[&date(2026, 11, 12)].periods,
-            vec![part_of_day_period(part, Vacation)],
+            *timesheet.days[&date(2026, 11, 12)].periods,
+            [part_of_day_period(part, Vacation)],
             "{name}"
         );
     }
