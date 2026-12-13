@@ -157,7 +157,7 @@ impl App {
         self.notification.clear();
         self.tracking.clear_highlight();
         match &mut self.overlay {
-            Overlay::Dialog(dialog) => match dialog.handle_key(key.code, FlowAction::Cancel) {
+            Overlay::Dialog(dialog) => match dialog.handle_key(key, FlowAction::Cancel) {
                 Some(action) => self.run_dialog_action(action),
                 None => Outcome::Continue,
             },

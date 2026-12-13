@@ -74,7 +74,7 @@ impl ScreenDialog {
     /// do. Notifications go to `cx` directly.
     pub(super) fn handle_key(&mut self, key: KeyEvent, cx: &mut ScreenContext) -> DialogOutcome {
         match self {
-            Self::DeletePeriod(dialog) => match dialog.handle_key(key.code, DeleteChoice::Cancel) {
+            Self::DeletePeriod(dialog) => match dialog.handle_key(key, DeleteChoice::Cancel) {
                 None => DialogOutcome::Open,
                 Some(DeleteChoice::Delete) => DialogOutcome::DeletePeriod,
                 Some(DeleteChoice::Cancel) => DialogOutcome::Close,

@@ -463,3 +463,29 @@ fn the_function_key_slots_stretch_evenly_over_the_full_width() {
     assert!(widths.iter().all(|&w| w == 12 || w == 13), "{widths:?}");
     assert_eq!(buffer[(width - 1, 23)].bg, Color::Cyan);
 }
+
+#[test]
+fn keys_with_extra_modifiers_do_not_close_the_help_window() {
+    for key in [KeyCode::Esc, KeyCode::F(1), KeyCode::F(2)] {
+        // Given
+        let mut app = app_with_help();
+
+        // When
+        shift_key(&mut app, key);
+
+        // Then
+        assert!(app.shows_help(), "{key:?}");
+    }
+}
+
+#[test]
+fn f1_with_an_extra_modifier_does_not_open_the_help_window() {
+    // Given
+    let mut app = app_with(SAMPLE, date(2026, 11, 13));
+
+    // When
+    shift_key(&mut app, KeyCode::F(1));
+
+    // Then
+    assert!(!app.shows_help());
+}

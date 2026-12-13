@@ -149,10 +149,10 @@ impl GoToDate {
     fn handle_dialog_key(&mut self, key: KeyEvent) -> Option<GoToDateButton> {
         let modifiers = Modifiers::of(key);
         match (key.code, modifiers) {
-            (KeyCode::Esc, _) => Some(GoToDateButton::Cancel),
+            (KeyCode::Esc, Modifiers::None) => Some(GoToDateButton::Cancel),
             (KeyCode::Tab, Modifiers::None) => self.move_focus(1),
             (KeyCode::BackTab, Modifiers::None) => self.move_focus(self.dialog.button_count()),
-            (KeyCode::Char(c), Modifiers::Alt) => self.dialog.action_for_letter(c),
+            (KeyCode::Char(c), Modifiers::Alt) => self.dialog.use_hotkey(c),
             _ if self.input_focused => self.handle_input_key(key, modifiers),
             (code, Modifiers::None) => self.handle_button_key(code),
             _ => None,
@@ -187,7 +187,7 @@ impl GoToDate {
                 None
             }
             KeyCode::Enter => Some(self.dialog.selected_action()),
-            KeyCode::Char(c) => self.dialog.action_for_letter(c),
+            KeyCode::Char(c) => self.dialog.use_hotkey(c),
             _ => None,
         }
     }

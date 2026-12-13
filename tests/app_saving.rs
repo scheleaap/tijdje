@@ -307,3 +307,27 @@ fn a_file_with_another_schema_version_cannot_be_opened() {
     assert!(err.to_string().contains("schema version 2"), "{err}");
     assert_eq!(fs.get(TIMESHEET).as_deref(), Some(yaml));
 }
+
+#[test]
+fn ctrl_shift_s_does_not_save() {
+    // Given
+    let (mut app, _fs) = app_with_a_change();
+
+    // When: Ctrl+S with an extra modifier
+    ctrl_shift_key(&mut app, KeyCode::Char('s'));
+
+    // Then
+    assert!(app.has_unsaved_changes());
+}
+
+#[test]
+fn super_ctrl_s_does_not_save() {
+    // Given
+    let (mut app, _fs) = app_with_a_change();
+
+    // When: Ctrl+S with Super as an extra modifier
+    super_ctrl_key(&mut app, KeyCode::Char('s'));
+
+    // Then
+    assert!(app.has_unsaved_changes());
+}

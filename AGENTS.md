@@ -15,3 +15,7 @@ The architecture is documented in arc42 in `docs/arc42/`. If the architecture ch
 ## Workflow
 
 See `docs/workflow.md`.
+
+## UI
+
+See `docs/ui-guidelines.md`.

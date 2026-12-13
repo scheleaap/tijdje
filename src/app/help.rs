@@ -143,16 +143,18 @@ pub struct HelpWindow {
 }
 
 impl HelpWindow {
-    /// Handles a key while the window is open: F1, F2 and Esc close it, with
-    /// any modifiers; keys without modifiers scroll (see `scroll`). Returns
-    /// whether the key closes the window.
+    /// Handles a key while the window is open: F1, F2 and Esc close it; other
+    /// keys scroll (see `scroll`). Keys with Ctrl, Alt or another modifier
+    /// do nothing. Returns whether the key closes the window.
     pub(super) fn handle_key(&mut self, key: KeyEvent) -> bool {
         match key.code {
-            KeyCode::F(1) | KeyCode::F(2) | KeyCode::Esc => return true,
-            code if Modifiers::of(key) == Modifiers::None => self.scroll(code),
-            _ => {}
+            _ if Modifiers::of(key) != Modifiers::None => false,
+            KeyCode::F(1) | KeyCode::F(2) | KeyCode::Esc => true,
+            code => {
+                self.scroll(code);
+                false
+            }
         }
-        false
     }
 
     /// Scrolls with ↑/↓ by a line, PgUp/PgDn by a page and Home/End to the

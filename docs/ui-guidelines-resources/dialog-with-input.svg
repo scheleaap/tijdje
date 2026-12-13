@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="220" viewBox="0 0 46 11" preserveAspectRatio="none"
+     font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="0.85" xml:space="preserve">
+  <!-- Coordinates are terminal cells: x = column, y = row (text: baseline at row + 0.75).
+       One character per cell; textLength = number of cells.
+       Classes are ANSI color names; the hex values are the Ghostty "Ubuntu" theme. -->
+  <style>
+    .black { fill: #2e3436; } .red { fill: #cc0000; } .yellow { fill: #c4a000; } .blue { fill: #3465a4; } .cyan { fill: #06989a; } .white { fill: #d3d7cf; } .bright-white { fill: #eeeeec; }
+    .faint { fill-opacity: 0.5; }
+    text { white-space: pre; }
+  </style>
+
+  <rect class="blue" width="46" height="11"/>
+
+  <!-- Shadow: black, offset 2 columns and 1 row -->
+  <rect class="black" x="4" y="2" width="40" height="8"/>
+
+  <!-- Dialog area, incl. margin: window colors -->
+  <rect class="white" x="2" y="1" width="40" height="8"/>
+
+  <!-- Frame; title in blue -->
+  <text class="black" x="4" y="2.75" textLength="11" lengthAdjust="spacingAndGlyphs">┌──────────</text>
+  <text class="blue" x="15" y="2.75" textLength="13" lengthAdjust="spacingAndGlyphs"> Rename file </text>
+  <text class="black" x="28" y="2.75" textLength="12" lengthAdjust="spacingAndGlyphs">───────────┐</text>
+  <text class="black" x="4" y="3.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="39" y="3.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="4" y="4.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="39" y="4.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="4" y="5.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="39" y="5.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="4" y="6.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="39" y="6.75" textLength="1" lengthAdjust="spacingAndGlyphs">│</text>
+  <text class="black" x="4" y="7.75" textLength="36" lengthAdjust="spacingAndGlyphs">└──────────────────────────────────┘</text>
+
+  <!-- Message -->
+  <text class="black" x="6" y="3.75" textLength="9" lengthAdjust="spacingAndGlyphs">New name:</text>
+
+  <!-- Input field below the message, full width, focused while editing; cursor at the end -->
+  <rect class="cyan" x="6" y="4" width="32" height="1"/>
+  <text class="black" x="6" y="4.75" textLength="17" lengthAdjust="spacingAndGlyphs">shopping-list.txt</text>
+  <rect class="black" x="23" y="4" width="0.15" height="1"/>
+
+  <!-- Buttons below a blank line; no button selected while the input field has focus -->
+  <rect class="bright-white" x="12" y="6" width="8" height="1"/>
+  <text class="blue" x="13" y="6.75" textLength="1" lengthAdjust="spacingAndGlyphs">R</text>
+  <text class="black" x="14" y="6.75" textLength="5" lengthAdjust="spacingAndGlyphs">ename</text>
+  <rect class="bright-white" x="22" y="6" width="8" height="1"/>
+  <text class="blue" x="23" y="6.75" textLength="1" lengthAdjust="spacingAndGlyphs">C</text>
+  <text class="black" x="24" y="6.75" textLength="5" lengthAdjust="spacingAndGlyphs">ancel</text>
+</svg>
