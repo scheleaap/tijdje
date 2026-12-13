@@ -681,3 +681,16 @@ fn ctrl_tab_and_alt_tab_do_not_accept_while_editing() {
     assert!(app.is_editing());
     assert_eq!(app.focus(), focus(0, Field::From));
 }
+
+#[test]
+fn esc_with_an_extra_modifier_does_not_reject_the_active_input() {
+    // Given
+    let mut app = app_on_monday();
+    type_text(&mut app, "07");
+
+    // When
+    shift_key(&mut app, KeyCode::Esc);
+
+    // Then
+    assert!(app.is_editing());
+}

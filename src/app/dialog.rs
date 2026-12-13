@@ -2,7 +2,9 @@
 //! app-wide ones: saving before quitting, a file changed on disk and an
 //! inconsistent day. A screen builds its own dialogs with the same `Dialog`.
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+
+use super::keys::Modifiers;
 
 /// A button of an app-wide dialog: a step that the check flow carries out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,10 +101,12 @@ impl<A: Copy> Dialog<A> {
 
     /// Handles a key: ←/→ select a button, Enter chooses the selected one, a
     /// letter is used as a hotkey (see `use_hotkey`), and Esc chooses
-    /// `cancel`, the action that stands for dismissing the dialog. A letter
-    /// with Ctrl does nothing. Returns the chosen action, if any.
+    /// `cancel`, the action that stands for dismissing the dialog. Keys with
+    /// Ctrl, Alt or another modifier do nothing. Returns the chosen action, if
+    /// any.
     pub fn handle_key(&mut self, key: KeyEvent, cancel: A) -> Option<A> {
         match key.code {
+            _ if Modifiers::of(key) != Modifiers::None => None,
             KeyCode::Left => {
                 self.select_previous();
                 None
@@ -113,7 +117,6 @@ impl<A: Copy> Dialog<A> {
             }
             KeyCode::Enter => Some(self.selected_action()),
             KeyCode::Esc => Some(cancel),
-            KeyCode::Char(_) if key.modifiers.contains(KeyModifiers::CONTROL) => None,
             KeyCode::Char(c) => self.use_hotkey(c),
             _ => None,
         }
@@ -169,6 +172,8 @@ impl Dialog<FlowAction> {
 
 #[cfg(test)]
 mod tests {
+    use ratatui::crossterm::event::KeyModifiers;
+
     use super::*;
 
     fn key(c: char) -> KeyEvent {

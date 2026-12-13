@@ -551,3 +551,16 @@ fn ctrl_z_does_nothing_while_the_dialog_is_open() {
     assert_eq!(day.periods[0].from(), TimeOfDay::new(8, 15));
     assert!(screen(&mut app).contains(DIALOG_LABEL));
 }
+
+#[test]
+fn esc_with_an_extra_modifier_does_not_cancel() {
+    // Given
+    let mut app = app_with(SAMPLE, date(2026, 11, 12));
+    ctrl(&mut app, 'g');
+
+    // When
+    shift_key(&mut app, KeyCode::Esc);
+
+    // Then
+    assert!(screen(&mut app).contains(DIALOG_LABEL));
+}

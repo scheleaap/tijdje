@@ -380,6 +380,19 @@ pub fn ctrl_alt_key(app: &mut App, code: KeyCode) -> tijdje::app::Outcome {
     ))
 }
 
+/// Presses Alt+Shift and `code`.
+pub fn alt_shift_key(app: &mut App, code: KeyCode) -> tijdje::app::Outcome {
+    app.handle_key(KeyEvent::new(code, KeyModifiers::ALT | KeyModifiers::SHIFT))
+}
+
+/// Presses Super+Ctrl and `code`.
+pub fn super_ctrl_key(app: &mut App, code: KeyCode) -> tijdje::app::Outcome {
+    app.handle_key(KeyEvent::new(
+        code,
+        KeyModifiers::SUPER | KeyModifiers::CONTROL,
+    ))
+}
+
 /// Presses Ctrl+Shift and `code`, as the Kitty keyboard protocol reports it.
 pub fn ctrl_shift_key(app: &mut App, code: KeyCode) -> tijdje::app::Outcome {
     app.handle_key(KeyEvent::new(

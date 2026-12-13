@@ -276,3 +276,30 @@ fn f1_does_nothing_while_the_delete_dialog_is_open() {
     assert!(!app.shows_help());
     assert!(screen(&mut app).contains("─ Delete period ─"));
 }
+
+#[test]
+fn alt_with_a_buttons_hotkey_does_not_press_it_in_a_dialog_without_input_fields() {
+    // Given
+    let clipboard = FakeClipboard::with("1111");
+    let mut app = monday_asking_to_delete(&clipboard);
+
+    // When: Alt+D, while D is the Delete button's hotkey
+    alt_key(&mut app, KeyCode::Char('d'));
+
+    // Then
+    assert_eq!(first_period(&app).from(), TimeOfDay::new(8, 45));
+    assert!(screen(&mut app).contains("─ Delete period ─"));
+}
+
+#[test]
+fn esc_with_an_extra_modifier_does_not_cancel_a_dialog_without_input_fields() {
+    // Given
+    let clipboard = FakeClipboard::with("1111");
+    let mut app = monday_asking_to_delete(&clipboard);
+
+    // When
+    shift_key(&mut app, KeyCode::Esc);
+
+    // Then
+    assert!(screen(&mut app).contains("─ Delete period ─"));
+}

@@ -52,6 +52,7 @@ The keyboard drives the whole application.
 * Within each window or screen, exactly one element has focus. Keys go to the focused element of the active one.
 * Behind a window, the screen keeps showing its focused element.
 * A key the focused element doesn't handle bubbles up to its container.
+* A key combination triggers only on its exact modifiers: no more and no fewer. Exception: a typed character, without Ctrl or Alt, ignores Shift (case).
 * Tab/Shift+Tab move focus through the focusable elements in screen order, wrapping around.
 * Esc cancels or closes.
 * Keys without a meaning in the current context are ignored. A key whose action can't be done right now may show a notification saying why.

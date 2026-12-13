@@ -58,18 +58,29 @@ fn alt_letters_toggle_period_types_from_any_field() {
 }
 
 #[test]
-fn ctrl_alt_s_on_a_period_toggles_sick_instead_of_saving() {
+fn ctrl_alt_s_on_a_period_neither_toggles_sick_nor_saves() {
     // Given
     let (mut app, fs) = sample_on(date(2026, 11, 2));
     let saved = fs.get(TIMESHEET);
 
-    // When
+    // When: Alt+S and Ctrl+S, each with an extra modifier
     ctrl_alt_key(&mut app, KeyCode::Char('s'));
 
     // Then
-    assert_eq!(first_period(&app).period_type, PeriodType::Sick);
-    assert!(app.has_unsaved_changes());
+    assert_eq!(first_period(&app).period_type, PeriodType::Work);
     assert_eq!(fs.get(TIMESHEET), saved);
+}
+
+#[test]
+fn alt_shift_and_a_period_type_key_does_not_toggle_it() {
+    // Given
+    let mut app = monday_with_first_period_focused();
+
+    // When: Alt+B with an extra modifier
+    alt_shift_key(&mut app, KeyCode::Char('b'));
+
+    // Then
+    assert_eq!(first_period(&app).period_type, PeriodType::Work);
 }
 
 #[test]

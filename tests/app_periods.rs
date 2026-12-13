@@ -532,3 +532,15 @@ fn ctrl_tab_and_alt_tab_do_not_move_focus() {
     ctrl_key(&mut app, KeyCode::BackTab);
     assert_eq!(app.focus(), focus(0, Field::From));
 }
+
+#[test]
+fn shift_down_does_not_move_focus() {
+    // Given
+    let mut app = app_with(SAMPLE, date(2026, 11, 2));
+
+    // When: ↓ with an extra modifier
+    shift_key(&mut app, KeyCode::Down);
+
+    // Then
+    assert_eq!(app.focus(), focus(0, Field::From));
+}

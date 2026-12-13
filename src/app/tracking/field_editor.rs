@@ -42,14 +42,13 @@ impl EditingAction {
             then,
         };
         match key.code {
-            KeyCode::Esc => EditingAction::Reject,
+            KeyCode::Esc if plain => EditingAction::Reject,
             KeyCode::Enter if plain => accept(AfterAccepting::Stay),
             KeyCode::Enter if modifiers == Modifiers::Ctrl => accept(AfterAccepting::Down),
             KeyCode::Enter if modifiers == Modifiers::CtrlShift => accept(AfterAccepting::Up),
             KeyCode::Tab if plain => accept(AfterAccepting::Field(Direction::Forward)),
             KeyCode::BackTab if plain => accept(AfterAccepting::Field(Direction::Backward)),
-            // Unlike Modifiers, Shift counts here: Shift+→ only moves the cursor.
-            KeyCode::Right if key.modifiers.is_empty() => EditingAction::TakeSuggestionOrEdit,
+            KeyCode::Right if plain => EditingAction::TakeSuggestionOrEdit,
             _ => EditingAction::Edit,
         }
     }
