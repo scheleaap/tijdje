@@ -2,7 +2,10 @@ mod common;
 
 use common::*;
 use jiff::civil::date;
-use ratatui::{crossterm::event::KeyCode, style::Color};
+use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
+    style::Color,
+};
 use tijdje::{
     app::{App, Outcome},
     domain::TimeOfDay,
@@ -253,6 +256,22 @@ fn alt_and_a_buttons_first_letter_chooses_it() {
 
     // Then
     assert_eq!(app.selected_day(), date(2026, 10, 14));
+}
+
+#[test]
+fn ctrl_alt_and_a_buttons_first_letter_does_not_choose_it() {
+    // Given
+    let mut app = app_with(SAMPLE, date(2026, 11, 12));
+    ctrl(&mut app, 'g');
+
+    // When: Ctrl+Alt+C, while C is the Cancel button's hotkey
+    app.handle_key(KeyEvent::new(
+        KeyCode::Char('c'),
+        KeyModifiers::CONTROL | KeyModifiers::ALT,
+    ));
+
+    // Then
+    assert!(screen(&mut app).contains(DIALOG_LABEL));
 }
 
 #[test]

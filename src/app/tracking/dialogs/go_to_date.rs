@@ -2,7 +2,7 @@
 //! Today and Cancel.
 
 use jiff::civil::Date;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::{
     app::{
@@ -152,7 +152,11 @@ impl GoToDate {
             (KeyCode::Esc, _) => Some(GoToDateButton::Cancel),
             (KeyCode::Tab, Modifiers::None) => self.move_focus(1),
             (KeyCode::BackTab, Modifiers::None) => self.move_focus(self.dialog.button_count()),
-            (KeyCode::Char(c), Modifiers::Alt) => self.dialog.action_for_letter(c),
+            (KeyCode::Char(c), Modifiers::Alt)
+                if !key.modifiers.contains(KeyModifiers::CONTROL) =>
+            {
+                self.dialog.use_hotkey(c)
+            }
             _ if self.input_focused => self.handle_input_key(key, modifiers),
             (code, Modifiers::None) => self.handle_button_key(code),
             _ => None,
@@ -187,7 +191,7 @@ impl GoToDate {
                 None
             }
             KeyCode::Enter => Some(self.dialog.selected_action()),
-            KeyCode::Char(c) => self.dialog.action_for_letter(c),
+            KeyCode::Char(c) => self.dialog.use_hotkey(c),
             _ => None,
         }
     }

@@ -250,6 +250,20 @@ fn ctrl_q_does_nothing_while_the_delete_dialog_is_open() {
 }
 
 #[test]
+fn ctrl_with_a_buttons_hotkey_does_not_press_it() {
+    // Given
+    let clipboard = FakeClipboard::with("1111");
+    let mut app = monday_asking_to_delete(&clipboard);
+
+    // When: Ctrl+D, while D is the Delete button's hotkey
+    ctrl(&mut app, 'd');
+
+    // Then
+    assert_eq!(first_period(&app).from(), TimeOfDay::new(8, 45));
+    assert!(screen(&mut app).contains("─ Delete period ─"));
+}
+
+#[test]
 fn f1_does_nothing_while_the_delete_dialog_is_open() {
     // Given
     let clipboard = FakeClipboard::with("1111");

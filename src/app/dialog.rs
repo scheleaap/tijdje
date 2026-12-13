@@ -2,7 +2,7 @@
 //! app-wide ones: saving before quitting, a file changed on disk and an
 //! inconsistent day. A screen builds its own dialogs with the same `Dialog`.
 
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// A button of an app-wide dialog: a step that the check flow carries out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,24 +66,43 @@ impl<A: Copy> Dialog<A> {
         self.buttons[self.selected].1
     }
 
-    /// The action of the button whose label starts with `letter`, in any case.
-    pub fn action_for_letter(&self, letter: char) -> Option<A> {
-        self.buttons
+    /// Uses `letter` as a hotkey, in any case: presses the one button whose
+    /// label starts with it and returns its action. If several buttons start
+    /// with it, selects the next of them after the selected button instead,
+    /// wrapping around, and returns `None`.
+    pub fn use_hotkey(&mut self, letter: char) -> Option<A> {
+        let matching: Vec<usize> = self
+            .buttons
             .iter()
-            .find(|(label, _)| {
+            .enumerate()
+            .filter(|(_, (label, _))| {
                 label
                     .chars()
                     .next()
                     .is_some_and(|l| l.eq_ignore_ascii_case(&letter))
             })
-            .map(|&(_, action)| action)
+            .map(|(i, _)| i)
+            .collect();
+        match matching.as_slice() {
+            [] => None,
+            [only] => Some(self.buttons[*only].1),
+            _ => {
+                self.selected = matching
+                    .iter()
+                    .copied()
+                    .find(|&i| i > self.selected)
+                    .unwrap_or(matching[0]);
+                None
+            }
+        }
     }
 
-    /// Handles a key: ←/→ select a button, Enter or a button's first letter
-    /// chooses it, and Esc chooses `cancel`, the action that stands for
-    /// dismissing the dialog. Returns the chosen action, if any.
-    pub fn handle_key(&mut self, code: KeyCode, cancel: A) -> Option<A> {
-        match code {
+    /// Handles a key: ←/→ select a button, Enter chooses the selected one, a
+    /// letter is used as a hotkey (see `use_hotkey`), and Esc chooses
+    /// `cancel`, the action that stands for dismissing the dialog. A letter
+    /// with Ctrl does nothing. Returns the chosen action, if any.
+    pub fn handle_key(&mut self, key: KeyEvent, cancel: A) -> Option<A> {
+        match key.code {
             KeyCode::Left => {
                 self.select_previous();
                 None
@@ -94,7 +113,8 @@ impl<A: Copy> Dialog<A> {
             }
             KeyCode::Enter => Some(self.selected_action()),
             KeyCode::Esc => Some(cancel),
-            KeyCode::Char(c) => self.action_for_letter(c),
+            KeyCode::Char(_) if key.modifiers.contains(KeyModifiers::CONTROL) => None,
+            KeyCode::Char(c) => self.use_hotkey(c),
             _ => None,
         }
     }
@@ -144,5 +164,75 @@ impl Dialog<FlowAction> {
             ],
             selected: 0,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key(c: char) -> KeyEvent {
+        KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)
+    }
+
+    /// Save and Skip share the hotkey S; Cancel has its own.
+    fn dialog_selecting(selected: usize) -> Dialog<u8> {
+        Dialog {
+            title: "Close",
+            message: "Save the changes?".to_owned(),
+            buttons: vec![("Save", 1), ("Skip", 2), ("Cancel", 3)],
+            selected,
+        }
+    }
+
+    #[test]
+    fn a_shared_hotkey_selects_the_next_button_with_it_without_pressing() {
+        // Given
+        let mut dialog = dialog_selecting(0);
+
+        // When
+        let chosen = dialog.handle_key(key('s'), 3);
+
+        // Then
+        assert_eq!(chosen, None);
+        assert_eq!(dialog.selected_index(), 1);
+    }
+
+    #[test]
+    fn a_shared_hotkey_wraps_around_to_the_first_button_with_it() {
+        // Given: Skip, the last button with S, is selected
+        let mut dialog = dialog_selecting(1);
+
+        // When
+        let chosen = dialog.handle_key(key('s'), 3);
+
+        // Then
+        assert_eq!(chosen, None);
+        assert_eq!(dialog.selected_index(), 0);
+    }
+
+    #[test]
+    fn a_shared_hotkey_from_another_button_selects_the_first_button_with_it() {
+        // Given: Cancel, which doesn't have S, is selected
+        let mut dialog = dialog_selecting(2);
+
+        // When
+        let chosen = dialog.handle_key(key('s'), 3);
+
+        // Then
+        assert_eq!(chosen, None);
+        assert_eq!(dialog.selected_index(), 0);
+    }
+
+    #[test]
+    fn a_hotkey_of_one_button_presses_it() {
+        // Given
+        let mut dialog = dialog_selecting(0);
+
+        // When
+        let chosen = dialog.handle_key(key('c'), 3);
+
+        // Then
+        assert_eq!(chosen, Some(3));
     }
 }
