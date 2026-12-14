@@ -89,7 +89,7 @@ A dialog asks the user to confirm, choose or enter something.
 * A window in the window colors, with the title in blue.
 * A margin of 2 columns and 1 row around the frame.
 * The message, wrapped.
-* Optionally, input fields below the message.
+* Optionally, other elements below the message: input fields, radio groups, tables.
 * Buttons, centered below a blank line: the main action first, Cancel last. One button is the default.
 
 **Button labels**
@@ -101,18 +101,24 @@ Button labels follow Material Design's guidelines for dialog button labels: each
 
 **Behavior**
 
-Without input fields:
+Buttons:
 
 * ←/→ move between buttons; Enter presses the selected one.
 * A button's hotkey presses it. If several buttons share the hotkey, it moves the selection between them without pressing.
 * Esc cancels, like the Cancel button: the dialog closes without acting.
 
+Other elements:
+
+* Tab/Shift+Tab move focus through the focusable elements (input fields, radio groups, tables and buttons) in screen order, wrapping around.
+* Elements that can't act are skipped by Tab/Shift+Tab and ←/→: a table without rows, a disabled button. A disabled button's hotkey does nothing.
+* A radio group is one Tab stop; ↑/↓ change its choice; Enter presses the default button.
+* A table is one Tab stop; ↑/↓ move its selection; Enter acts on the selected row, as the dialog defines.
+
 With input fields:
 
 * All input fields have edit on focus.
-* Tab/Shift+Tab move focus between the input fields and the buttons.
 * With an input field focused, Alt+hotkey presses a button, and Enter presses the default button.
-* With a button focused, the keys work as without input fields.
+* Without input fields, hotkeys work without Alt.
 
 ### Help window
 
@@ -150,7 +156,7 @@ A table shows items in rows and columns.
 
 **Parts**
 
-* Column headers in the heading colors.
+* Column headers in the heading color of the containing screen or window.
 * Rows, one per item; at least 1 cell between columns.
 * Optionally, a selection: then exactly one row is selected at all times.
 
@@ -158,9 +164,15 @@ A table shows items in rows and columns.
 
 | State | Colors |
 |---|---|
-| Normal | base |
+| Normal | those of the containing screen or window (base on a screen, window in a dialog) |
 | Selected (only in a table with a selection) | selection |
 | Highlighted (error) | error highlight |
+
+In a dialog, the selected row shows in the selection colors only while the table has focus; otherwise it looks like a normal row.
+
+**Behavior**
+
+* When not all rows fit, the table scrolls to keep the selected row in view; the column headers stay in place.
 
 ## Buttons
 
@@ -169,7 +181,7 @@ A button performs an action in a dialog.
 **Parts**
 
 * The label, with 1 cell of padding on both sides; 2 cells between buttons.
-* The first letter is the hotkey, in blue.
+* One letter of the label is the hotkey, in blue: by default the first letter.
 
 **States**
 
