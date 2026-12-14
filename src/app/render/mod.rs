@@ -4,6 +4,7 @@
 pub(super) mod dialogs;
 mod help_and_keys;
 pub(super) mod style;
+mod sync_dialog;
 
 use ratatui::{
     Frame,
@@ -14,6 +15,7 @@ use ratatui::{
 use self::{
     dialogs::{render_dialog, render_notification},
     help_and_keys::{render_function_keys, render_help_window},
+    sync_dialog::render_sync_dialog,
 };
 use super::{App, Overlay};
 
@@ -41,8 +43,10 @@ impl App {
             render_notification(frame, main, text);
         }
         self.tracking.render_dialog(frame);
-        if let Overlay::Dialog(dialog) = &self.overlay {
-            render_dialog(frame, dialog, Some(dialog.selected), None);
+        match &self.overlay {
+            Overlay::Dialog(dialog) => render_dialog(frame, dialog, Some(dialog.selected), None),
+            Overlay::Sync(sync) => render_sync_dialog(frame, sync),
+            Overlay::None | Overlay::Help(_) => {}
         }
     }
 }

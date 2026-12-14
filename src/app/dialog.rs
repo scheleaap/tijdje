@@ -26,6 +26,15 @@ pub enum Anyway {
     Quit,
 }
 
+/// How a dialog button shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ButtonState {
+    Normal,
+    Selected,
+    /// It can't act: faint, without a blue hotkey.
+    Disabled,
+}
+
 /// A dialog with labeled buttons, each standing for an action of type `A`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dialog<A> {

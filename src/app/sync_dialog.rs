@@ -1,0 +1,189 @@
+//! The "Sync with Moco" dialog: the sync range as a radio group, a table of
+//! sync differences, and the buttons Synchronize and Cancel. It has no input
+//! fields, so hotkeys work without Alt.
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+
+use super::{
+    dialog::ButtonState,
+    keys::Modifiers,
+    radio_group::{RadioGroup, RadioOption},
+};
+
+/// Which days around the selected day a Moco sync covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SyncRangeKind {
+    Day,
+    Week,
+    Month,
+}
+
+/// A button of the dialog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SyncButton {
+    Synchronize,
+    Cancel,
+}
+
+/// The buttons in screen order, with their labels; Synchronize is the
+/// default.
+const BUTTONS: [(&str, SyncButton); 2] = [
+    ("Synchronize", SyncButton::Synchronize),
+    ("Cancel", SyncButton::Cancel),
+];
+
+/// The dialog's element with focus. The table is never focused while it has
+/// no rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SyncFocus {
+    Range,
+    Button(SyncButton),
+}
+
+/// What `App` must do after a key in the dialog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SyncOutcome {
+    Open,
+    Close,
+}
+
+/// The dialog's state: the chosen sync range and the focused element.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct SyncDialog {
+    pub range: RadioGroup<SyncRangeKind>,
+    focus: SyncFocus,
+}
+
+impl SyncDialog {
+    /// The dialog as it opens: Selected week chosen, and the radio group
+    /// focused.
+    pub fn new() -> Self {
+        let option = |label, hotkey, value| RadioOption {
+            label,
+            hotkey,
+            value,
+        };
+        Self {
+            range: RadioGroup {
+                options: vec![
+                    option("Selected day", 9, SyncRangeKind::Day),
+                    option("Selected week", 9, SyncRangeKind::Week),
+                    option("Selected month", 9, SyncRangeKind::Month),
+                ],
+                chosen: 1,
+            },
+            focus: SyncFocus::Range,
+        }
+    }
+
+    /// Whether the radio group has focus.
+    pub fn range_focused(&self) -> bool {
+        self.focus == SyncFocus::Range
+    }
+
+    /// Returns the buttons in screen order, each with its label and how it
+    /// shows.
+    pub fn buttons(&self) -> Vec<(&'static str, ButtonState)> {
+        BUTTONS
+            .iter()
+            .map(|&(label, button)| {
+                let state = if !is_enabled(button) {
+                    ButtonState::Disabled
+                } else if self.focus == SyncFocus::Button(button) {
+                    ButtonState::Selected
+                } else {
+                    ButtonState::Normal
+                };
+                (label, state)
+            })
+            .collect()
+    }
+
+    /// Handles a key: Tab/Shift+Tab move focus, ↑/↓ change the range in the
+    /// radio group, ←/→ move between buttons, Enter presses the focused
+    /// button (the default button in the radio group), a hotkey chooses a
+    /// range or presses a button, and Esc cancels. Keys with modifiers do
+    /// nothing.
+    pub fn handle_key(&mut self, key: KeyEvent) -> SyncOutcome {
+        match (key.code, self.focus) {
+            _ if Modifiers::of(key) != Modifiers::None => SyncOutcome::Open,
+            (KeyCode::Esc, _) => SyncOutcome::Close,
+            (KeyCode::Tab, _) => self.tab(1),
+            (KeyCode::BackTab, _) => self.tab(-1),
+            (KeyCode::Up, SyncFocus::Range) => self.change_range(RadioGroup::choose_previous),
+            (KeyCode::Down, SyncFocus::Range) => self.change_range(RadioGroup::choose_next),
+            (KeyCode::Left, SyncFocus::Button(button)) => self.select_button(button, -1),
+            (KeyCode::Right, SyncFocus::Button(button)) => self.select_button(button, 1),
+            (KeyCode::Enter, SyncFocus::Range) => press(SyncButton::Synchronize),
+            (KeyCode::Enter, SyncFocus::Button(button)) => press(button),
+            (KeyCode::Char(c), _) => self.use_hotkey(c),
+            _ => SyncOutcome::Open,
+        }
+    }
+
+    /// Changes the chosen range with `change`.
+    fn change_range(&mut self, change: fn(&mut RadioGroup<SyncRangeKind>)) -> SyncOutcome {
+        change(&mut self.range);
+        SyncOutcome::Open
+    }
+
+    /// Chooses the range whose hotkey is `letter`, or else presses the
+    /// enabled button whose label starts with it.
+    fn use_hotkey(&mut self, letter: char) -> SyncOutcome {
+        if self.range.use_hotkey(letter) {
+            return SyncOutcome::Open;
+        }
+        BUTTONS
+            .iter()
+            .find(|(label, _)| label.starts_with(letter.to_ascii_uppercase()))
+            .map_or(SyncOutcome::Open, |&(_, button)| press(button))
+    }
+
+    /// Moves focus `steps` places through the radio group and the enabled
+    /// buttons, wrapping around.
+    fn tab(&mut self, steps: isize) -> SyncOutcome {
+        let stops: Vec<SyncFocus> = [SyncFocus::Range]
+            .into_iter()
+            .chain(enabled_buttons().map(SyncFocus::Button))
+            .collect();
+        let current = stops.iter().position(|&stop| stop == self.focus);
+        let next = current.map_or(0, |i| {
+            (i as isize + steps).rem_euclid(stops.len() as isize) as usize
+        });
+        self.focus = stops[next];
+        SyncOutcome::Open
+    }
+
+    /// Selects the enabled button `steps` places from `button`, stopping at
+    /// the first and the last.
+    fn select_button(&mut self, button: SyncButton, steps: isize) -> SyncOutcome {
+        let buttons: Vec<SyncButton> = enabled_buttons().collect();
+        let current = buttons.iter().position(|&b| b == button).unwrap_or(0) as isize;
+        let next = (current + steps).clamp(0, buttons.len() as isize - 1) as usize;
+        self.focus = SyncFocus::Button(buttons[next]);
+        SyncOutcome::Open
+    }
+}
+
+/// Whether `button` can act. Synchronize can't until a comparison with Moco
+/// found sync differences, which no comparison does yet.
+fn is_enabled(button: SyncButton) -> bool {
+    button != SyncButton::Synchronize
+}
+
+/// Returns the enabled buttons in screen order.
+fn enabled_buttons() -> impl Iterator<Item = SyncButton> {
+    BUTTONS
+        .into_iter()
+        .map(|(_, button)| button)
+        .filter(|&button| is_enabled(button))
+}
+
+/// Returns what pressing `button` means; a disabled button does nothing.
+fn press(button: SyncButton) -> SyncOutcome {
+    match button {
+        _ if !is_enabled(button) => SyncOutcome::Open,
+        SyncButton::Synchronize => SyncOutcome::Open,
+        SyncButton::Cancel => SyncOutcome::Close,
+    }
+}

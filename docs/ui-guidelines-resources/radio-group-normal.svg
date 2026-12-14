@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="100" viewBox="0 0 21 5" preserveAspectRatio="none"
+     font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="0.85" xml:space="preserve">
+  <!-- Coordinates are terminal cells: x = column, y = row (text: baseline at row + 0.75).
+       One character per cell; textLength = number of cells.
+       Classes are ANSI color names; the hex values are the Ghostty "Ubuntu" theme. -->
+  <style>
+    .black { fill: #2e3436; } .red { fill: #cc0000; } .yellow { fill: #c4a000; } .blue { fill: #3465a4; } .cyan { fill: #06989a; } .white { fill: #d3d7cf; } .bright-white { fill: #eeeeec; }
+    .faint { fill-opacity: 0.5; }
+    text { white-space: pre; }
+  </style>
+
+  <rect class="white" width="21" height="5"/>
+
+  <!-- Not focused: all radio buttons in window colors -->
+  <text class="black" x="1" y="1.75" textLength="13" lengthAdjust="spacingAndGlyphs">( ) Selected </text>
+  <text class="blue" x="14" y="1.75" textLength="1" lengthAdjust="spacingAndGlyphs">d</text>
+  <text class="black" x="15" y="1.75" textLength="2" lengthAdjust="spacingAndGlyphs">ay</text>
+  <text class="black" x="1" y="2.75" textLength="13" lengthAdjust="spacingAndGlyphs">(•) Selected </text>
+  <text class="blue" x="14" y="2.75" textLength="1" lengthAdjust="spacingAndGlyphs">w</text>
+  <text class="black" x="15" y="2.75" textLength="3" lengthAdjust="spacingAndGlyphs">eek</text>
+  <text class="black" x="1" y="3.75" textLength="13" lengthAdjust="spacingAndGlyphs">( ) Selected </text>
+  <text class="blue" x="14" y="3.75" textLength="1" lengthAdjust="spacingAndGlyphs">m</text>
+  <text class="black" x="15" y="3.75" textLength="4" lengthAdjust="spacingAndGlyphs">onth</text>
+</svg>

@@ -22,7 +22,7 @@ const HELP_SCROLL_HINT: &str = " ↑↓ PgUp/PgDn scroll ";
 
 /// Draws the function-key bar: ten slots stretched evenly over the full width.
 pub(super) fn render_function_keys(frame: &mut Frame, area: Rect) {
-    let labels = ["Help", "Track", "", "", "", "", "", "", "", ""];
+    let labels = ["Help", "Track", "", "", "Sync", "", "", "", "", ""];
     let slots = Layout::horizontal(labels.map(|_| Constraint::Fill(1))).split(area);
     labels
         .iter()

@@ -10,8 +10,10 @@ mod focus;
 mod help;
 mod keys;
 mod period_types;
+mod radio_group;
 mod render;
 mod screen;
+mod sync_dialog;
 mod tracking;
 
 use std::path::PathBuf;
@@ -28,6 +30,7 @@ use help::HelpWindow;
 use keys::GlobalKey;
 pub use period_types::NonWorkingType;
 use screen::{Notification, ScreenContext, ScreenOutcome};
+use sync_dialog::{SyncDialog, SyncOutcome};
 use tracking::TrackingScreen;
 
 use crate::{
@@ -35,6 +38,7 @@ use crate::{
     clock::Clock,
     domain::Timesheet,
     events::AppEvent,
+    moco::MocoCredentials,
     store::{self, FileSystem, LoadError},
 };
 
@@ -44,13 +48,19 @@ pub enum Outcome {
     Quit,
 }
 
-/// What `App` has open over the Tracking screen: an app-wide dialog or help.
-/// It has the keyboard; without one, the Tracking screen has it.
+/// What `App` has open over the Tracking screen: an app-wide dialog, the
+/// Sync dialog or help. It has the keyboard; without one, the Tracking
+/// screen has it.
 enum Overlay {
     None,
     Dialog(Dialog<FlowAction>),
+    Sync(SyncDialog),
     Help(HelpWindow),
 }
+
+/// What F5 shows instead of the Sync dialog without Moco credentials.
+const MISSING_MOCO_CREDENTIALS: &str =
+    "Moco sync needs TIJDJE_MOCO_ACCOUNT and TIJDJE_MOCO_API_KEY";
 
 pub struct App {
     /// The contents of the open file, with undo/redo and what changed in this
@@ -59,6 +69,8 @@ pub struct App {
     /// Checking all days before saving or quitting, saving and quitting.
     flow: CheckFlow,
     clipboard: FieldClipboard,
+    /// How to reach Moco; without them, F5 says they're missing.
+    moco_credentials: Option<MocoCredentials>,
     /// Where today comes from; injected so tests can fake it.
     clock: Box<dyn Clock>,
     /// The clock's date as last read, so a frame or key press uses one date
@@ -95,6 +107,7 @@ impl App {
             doc: Document::new(timesheet),
             flow: CheckFlow::new(storage),
             clipboard: FieldClipboard::new(),
+            moco_credentials: None,
             clock,
             today,
             notification: Notification::default(),
@@ -129,6 +142,12 @@ impl App {
     /// Uses `clipboard` for Ctrl+C/Ctrl+V; without one, they do nothing.
     pub fn set_clipboard(&mut self, clipboard: Box<dyn Clipboard>) {
         self.clipboard.set(clipboard);
+    }
+
+    /// Uses `credentials` to reach Moco; without them, F5 only says they're
+    /// missing.
+    pub fn set_moco_credentials(&mut self, credentials: MocoCredentials) {
+        self.moco_credentials = Some(credentials);
     }
 
     /// Reads today from the clock again, so balances, warnings and checks
@@ -175,6 +194,12 @@ impl App {
                 Some(action) => self.run_dialog_action(action),
                 None => Outcome::Continue,
             },
+            Overlay::Sync(sync) => {
+                if sync.handle_key(key) == SyncOutcome::Close {
+                    self.overlay = Overlay::None;
+                }
+                Outcome::Continue
+            }
             Overlay::Help(help) => {
                 if help.handle_key(key) {
                     self.overlay = Overlay::None;
@@ -230,7 +255,18 @@ impl App {
             GlobalKey::Undo => self.step_through_history(Document::undo, "Nothing to undo"),
             GlobalKey::Redo => self.step_through_history(Document::redo, "Nothing to redo"),
             GlobalKey::Help => self.open_overlay(Overlay::Help(HelpWindow::default())),
+            GlobalKey::Sync => self.open_sync_dialog(),
         }
+    }
+
+    /// Opens the Sync dialog, or says which credentials it needs if any is
+    /// missing. Returns `Outcome::Continue`.
+    fn open_sync_dialog(&mut self) -> Outcome {
+        if self.moco_credentials.is_none() {
+            self.notification.show(MISSING_MOCO_CREDENTIALS);
+            return Outcome::Continue;
+        }
+        self.open_overlay(Overlay::Sync(SyncDialog::new()))
     }
 
     /// Undoes or redoes a change with `step`, and selects the day of the

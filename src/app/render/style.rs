@@ -35,6 +35,13 @@ const SHADOW: Style = Style::new().bg(Color::Black);
 pub(super) const BUTTON: Style = Style::new().fg(Color::Black).bg(Color::White);
 /// The selected dialog button.
 pub(super) const SELECTED_BUTTON: Style = Style::new().fg(Color::Black).bg(Color::Cyan);
+/// A dialog button that can't act: faint, hotkey included.
+pub(super) const DISABLED_BUTTON: Style = BUTTON.add_modifier(Modifier::DIM);
+/// A radio button that isn't chosen while its group has focus, or any radio
+/// button while it hasn't.
+pub(super) const RADIO: Style = DIALOG;
+/// The chosen radio button while its group has focus.
+pub(super) const CHOSEN_RADIO: Style = SELECTED;
 /// The number of a slot in the function-key bar.
 pub(super) const KEY_NUMBER: Style = Style::new().fg(Color::White).bg(Color::Black);
 /// The label of a slot in the function-key bar.

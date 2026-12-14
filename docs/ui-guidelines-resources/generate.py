@@ -204,6 +204,12 @@ def button(name, cls, label):
 button("normal", "bright-white", "Cancel")
 button("selected", "cyan", "Save")
 
+s = Svg(15, 3, "white")
+s.c("Disabled button: normal button colors, faint text, no blue hotkey")
+s.rect("bright-white", 1, 1, 13)
+s.text("black", 2, 1, "Synchronize", faint=True)
+s.save("button-disabled.svg")
+
 
 def input_field(name, cls, text, cursor=None, comment=""):
     s = Svg(14, 3)
@@ -252,3 +258,24 @@ s.c("Focused (checked): selection colors")
 s.rect("cyan", 1, 1, 3)
 s.text("black", 1, 1, " ✓ ")
 s.save("checkbox-focused.svg")
+
+# Radio buttons: (•) chosen, ( ) not chosen, one per row, hotkey letter blue.
+RADIO_OPTIONS = [("Selected day", 9), ("Selected week", 9), ("Selected month", 9)]
+
+
+def radio_group(name, focused, comment):
+    s = Svg(21, 5, "white")
+    s.c(comment)
+    for row, (label, hotkey) in enumerate(RADIO_OPTIONS, start=1):
+        chosen = row == 2
+        mark = "(•) " if chosen else "( ) "
+        if chosen and focused:
+            s.rect("cyan", 1, row, len(mark) + len(label))
+        s.text("black", 1, row, mark + label[:hotkey])
+        s.text("blue", 1 + len(mark) + hotkey, row, label[hotkey])
+        s.text("black", 2 + len(mark) + hotkey, row, label[hotkey + 1:])
+    s.save(f"radio-group-{name}.svg")
+
+
+radio_group("focused", True, "Focused: the chosen radio button in selection colors")
+radio_group("normal", False, "Not focused: all radio buttons in window colors")

@@ -6,6 +6,7 @@ use tijdje::{
     clipboard::SystemClipboard,
     clock::SystemClock,
     events::{self, EventQueue, TickRate},
+    moco::MocoCredentials,
     store::RealFileSystem,
     terminal, wide_symbols,
 };
@@ -13,6 +14,20 @@ use tijdje::{
 fn default_timesheet_path() -> PathBuf {
     let home = env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
     cli::default_timesheet_path(&home)
+}
+
+/// Returns the Moco credentials from the environment, if both variables are
+/// set and not empty.
+fn moco_credentials() -> Option<MocoCredentials> {
+    let var = |name| {
+        env::var(name)
+            .ok()
+            .filter(|value: &String| !value.is_empty())
+    };
+    Some(MocoCredentials {
+        account: var("TIJDJE_MOCO_ACCOUNT")?,
+        api_key: var("TIJDJE_MOCO_API_KEY")?,
+    })
 }
 
 fn main() -> ExitCode {
@@ -47,6 +62,9 @@ fn main() -> ExitCode {
         }
     };
     app.set_clipboard(Box::new(SystemClipboard::new()));
+    if let Some(credentials) = moco_credentials() {
+        app.set_moco_credentials(credentials);
+    }
     let mut terminal = match terminal::init() {
         Ok(terminal) => terminal,
         Err(e) => {

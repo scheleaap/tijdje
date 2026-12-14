@@ -189,6 +189,9 @@ A button performs an action in a dialog.
 |---|---|---|
 | Normal | black on bright white | ![A normal "Cancel" button](ui-guidelines-resources/button-normal.svg) |
 | Selected | selection | ![A selected "Save" button](ui-guidelines-resources/button-selected.svg) |
+| Disabled | normal, with faint text and no blue hotkey | ![A disabled "Synchronize" button](ui-guidelines-resources/button-disabled.svg) |
+
+A disabled button can't act: it is never selected, and its hotkey does nothing.
 
 ## Fields
 
@@ -290,3 +293,25 @@ A checkbox lets the user switch an option on or off.
 * Enter toggles.
 * Del unchecks.
 * Typing does nothing.
+
+### Radio buttons
+
+A radio group lets the user choose exactly one of a few options.
+
+**Parts**
+
+* One radio button per row: `(•)` if chosen, `( )` if not, then the label.
+* One letter of each label is its hotkey, in blue.
+
+**States**
+
+| State | Colors | Example |
+|---|---|---|
+| Group not focused | all radio buttons in the window colors | ![A radio group without focus, "Selected week" chosen](ui-guidelines-resources/radio-group-normal.svg) |
+| Group focused | the chosen radio button in the selection colors, the others in the window colors | ![A focused radio group, "Selected week" chosen and highlighted](ui-guidelines-resources/radio-group-focused.svg) |
+
+**Behavior**
+
+* The group is one Tab stop.
+* ↑/↓ choose the option above/below, stopping at the first and the last.
+* A radio button's hotkey chooses it, also while the group has no focus.
