@@ -68,6 +68,15 @@ pub fn weekday_on_or_before(date: Date) -> Date {
     }
 }
 
+/// `date` itself on a weekday, or the Monday after on a weekend.
+pub fn weekday_on_or_after(date: Date) -> Date {
+    if is_weekend(date) {
+        next_weekday(date)
+    } else {
+        date
+    }
+}
+
 /// The years a typed date may have. The endless day list needs the days
 /// around the selected day, so the last of jiff's years is left out; year
 /// 0 isn't a four-digit year anyone types.

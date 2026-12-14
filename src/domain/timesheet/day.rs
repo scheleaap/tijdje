@@ -70,6 +70,21 @@ impl Day {
             .sum()
     }
 
+    /// Returns the total duration of the day's work periods on `project`;
+    /// project names match after trimming, ignoring case.
+    pub fn worked_time_on_project(&self, project: &str) -> Minutes {
+        self.periods
+            .iter()
+            .filter(|p| p.period_type == PeriodType::Work)
+            .filter(|p| {
+                p.project
+                    .as_deref()
+                    .is_some_and(|name| name.trim().eq_ignore_ascii_case(project.trim()))
+            })
+            .filter_map(|p| self.duration_of(p))
+            .sum()
+    }
+
     /// Returns the duration of `period` on this day: a part of day depends on the
     /// day's regular expected working time.
     pub fn duration_of(&self, period: &Period) -> Option<Minutes> {

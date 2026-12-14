@@ -2,12 +2,17 @@
 
 pub mod calendar;
 mod consistency;
+mod moco_sync;
 mod period_type;
 mod project_suggestion;
 mod time;
 mod timesheet;
 
 pub use consistency::{ConsistencyProblem, InconsistentDay};
+pub use moco_sync::{
+    BookedActivity, ComparedDay, DayComparison, SYNCED_PROJECT, SyncRange, SyncRangeKind,
+    compare_with_moco,
+};
 pub use period_type::{Absence, PeriodType};
 pub use time::{Minutes, TimeOfDay};
 pub use timesheet::{

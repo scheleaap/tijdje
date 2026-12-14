@@ -11,6 +11,8 @@ use std::{
 
 use ratatui::crossterm::event::{self, Event, KeyEvent, KeyEventKind};
 
+use crate::{domain::BookedActivity, moco::RequestId};
+
 /// An event for the App, taken from the event queue.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppEvent {
@@ -18,8 +20,13 @@ pub enum AppEvent {
     Key(KeyEvent),
     /// A change of the terminal size; the next frame fills the new size.
     Resize,
-    /// A clock tick, so the App notices a new day.
+    /// A clock tick, so the App notices a new day and animates spinners.
     Tick,
+    /// The result of [`crate::moco::Moco::fetch_booked_activities`] for `request`.
+    BookedActivities {
+        request: RequestId,
+        activities: Vec<BookedActivity>,
+    },
 }
 
 /// How often the queue ticks.

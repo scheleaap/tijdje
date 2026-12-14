@@ -1,0 +1,160 @@
+//! The rules of a Moco sync: which days it covers and which of them differ
+//! between Tijdje's worked time and Moco's booked time.
+
+use jiff::{ToSpan, civil::Date};
+
+use super::{Day, Minutes, Timesheet, calendar};
+
+/// Which days around the selected day a Moco sync covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyncRangeKind {
+    Day,
+    Week,
+    Month,
+}
+
+/// The days a Moco sync covers: the weekdays from `first` to `last`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SyncRange {
+    pub first: Date,
+    pub last: Date,
+}
+
+impl SyncRange {
+    /// Returns the sync range of `kind` around `selected`: that day, Monday
+    /// to Friday of its week, or the weekdays of its month. Future days are
+    /// included.
+    pub fn new(selected: Date, kind: SyncRangeKind) -> Self {
+        match kind {
+            SyncRangeKind::Day => Self {
+                first: selected,
+                last: selected,
+            },
+            SyncRangeKind::Week => {
+                let monday = selected
+                    .checked_sub(i64::from(selected.weekday().to_monday_zero_offset()).days())
+                    .expect("date stays within jiff's supported range");
+                Self {
+                    first: monday,
+                    last: monday
+                        .checked_add(4.days())
+                        .expect("date stays within jiff's supported range"),
+                }
+            }
+            SyncRangeKind::Month => Self {
+                first: selected.first_of_month(),
+                last: selected.last_of_month(),
+            },
+        }
+    }
+
+    /// Returns the weekdays of the range, in order.
+    pub fn days(self) -> impl Iterator<Item = Date> {
+        std::iter::successors(Some(calendar::weekday_on_or_after(self.first)), |&day| {
+            Some(calendar::next_weekday(day))
+        })
+        .take_while(move |&day| day <= self.last)
+    }
+}
+
+/// The only project a Moco sync covers, for now.
+pub const SYNCED_PROJECT: &str = "Otto";
+
+/// A Moco activity on the synced project's task, as far as the domain needs
+/// it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BookedActivity {
+    /// Moco's ID of the activity.
+    pub id: u64,
+    pub date: Date,
+    /// The activity's duration; Moco keeps seconds.
+    pub seconds: i64,
+}
+
+/// How a day of the sync range compares between Tijdje and Moco, if it
+/// needs attention.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DayComparison {
+    /// The worked time on the synced project differs from the booked time.
+    Differs { worked: Minutes, booked: Minutes },
+    /// The day's worked time can't be trusted, for `reason`; it is never
+    /// synced.
+    Excluded { reason: String },
+}
+
+/// A day of the sync range that needs attention: a sync difference or an
+/// excluded day.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComparedDay {
+    pub date: Date,
+    pub comparison: DayComparison,
+}
+
+impl ComparedDay {
+    /// Returns whether the day is a sync difference, i.e. not excluded.
+    pub fn is_sync_difference(&self) -> bool {
+        matches!(self.comparison, DayComparison::Differs { .. })
+    }
+}
+
+/// Returns the days of `range` whose worked time on [`SYNCED_PROJECT`] in
+/// `timesheet` differs from their time booked in `booked`, in whole
+/// minutes, and the days excluded for a consistency failure or an open
+/// period; in date order. Activities outside the range are ignored.
+pub fn compare_with_moco(
+    timesheet: &Timesheet,
+    range: SyncRange,
+    booked: &[BookedActivity],
+    today: Date,
+) -> Vec<ComparedDay> {
+    range
+        .days()
+        .filter_map(|date| {
+            compare_day(timesheet.day(date), date, booked, today)
+                .map(|comparison| ComparedDay { date, comparison })
+        })
+        .collect()
+}
+
+/// Returns how `day` on `date` compares with its activities in `booked`;
+/// `None` if they agree.
+fn compare_day(
+    day: &Day,
+    date: Date,
+    booked: &[BookedActivity],
+    today: Date,
+) -> Option<DayComparison> {
+    match exclusion_reason(day, date, today) {
+        Some(reason) => Some(DayComparison::Excluded { reason }),
+        None => {
+            let worked = day.worked_time_on_project(SYNCED_PROJECT);
+            let booked = booked_time_on(booked, date);
+            (worked != booked).then_some(DayComparison::Differs { worked, booked })
+        }
+    }
+}
+
+/// Returns why the worked time of `day` on `date` can't be synced: its
+/// consistency failure, or an open period (which passes the check on
+/// `today`).
+fn exclusion_reason(day: &Day, date: Date, today: Date) -> Option<String> {
+    day.check(date, today)
+        .map(|problem| problem.message)
+        .or_else(|| {
+            day.periods
+                .iter()
+                .find(|period| period.is_open())
+                .map(|period| format!("Open period {}", period.label()))
+        })
+}
+
+/// Returns the total duration of the activities in `booked` on `date`,
+/// rounded to whole minutes.
+fn booked_time_on(booked: &[BookedActivity], date: Date) -> Minutes {
+    let seconds: i64 = booked
+        .iter()
+        .filter(|activity| activity.date == date)
+        .map(|activity| activity.seconds)
+        .sum();
+    Minutes(i32::try_from((seconds + 30).div_euclid(60)).unwrap_or(i32::MAX))
+}

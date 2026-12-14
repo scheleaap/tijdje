@@ -5,7 +5,7 @@ use tijdje::{
     cli::{self, Invocation},
     clipboard::SystemClipboard,
     clock::SystemClock,
-    events::{self, EventQueue, TickRate},
+    events::{self, EventQueue},
     moco::MocoCredentials,
     store::RealFileSystem,
     terminal, wide_symbols,
@@ -79,7 +79,7 @@ fn main() -> ExitCode {
             wide_symbols::draw(&mut terminal, &mut std::io::stdout(), |frame| {
                 app.render(frame);
             })?;
-            if app.handle_event(queue.next(TickRate::Slow)?) == Outcome::Quit {
+            if app.handle_event(queue.next(app.tick_rate())?) == Outcome::Quit {
                 return Ok(());
             }
         }

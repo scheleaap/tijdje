@@ -36,9 +36,9 @@ use tracking::TrackingScreen;
 use crate::{
     clipboard::Clipboard,
     clock::Clock,
-    domain::Timesheet,
-    events::AppEvent,
-    moco::MocoCredentials,
+    domain::{BookedActivity, Timesheet},
+    events::{AppEvent, TickRate},
+    moco::{Moco, MocoCredentials, RequestId},
     store::{self, FileSystem, LoadError},
 };
 
@@ -71,6 +71,10 @@ pub struct App {
     clipboard: FieldClipboard,
     /// How to reach Moco; without them, F5 says they're missing.
     moco_credentials: Option<MocoCredentials>,
+    /// Where requests to Moco go; without it, they get no answer.
+    moco: Option<Box<dyn Moco>>,
+    /// The ID of the latest request to Moco.
+    last_request: RequestId,
     /// Where today comes from; injected so tests can fake it.
     clock: Box<dyn Clock>,
     /// The clock's date as last read, so a frame or key press uses one date
@@ -108,6 +112,8 @@ impl App {
             flow: CheckFlow::new(storage),
             clipboard: FieldClipboard::new(),
             moco_credentials: None,
+            moco: None,
+            last_request: RequestId::default(),
             clock,
             today,
             notification: Notification::default(),
@@ -150,6 +156,20 @@ impl App {
         self.moco_credentials = Some(credentials);
     }
 
+    /// Sends requests to Moco to `moco`.
+    pub fn set_moco(&mut self, moco: Box<dyn Moco>) {
+        self.moco = Some(moco);
+    }
+
+    /// Returns how often the event queue must tick: fast while a spinner
+    /// animates.
+    pub fn tick_rate(&self) -> TickRate {
+        match &self.overlay {
+            Overlay::Sync(sync) if sync.is_comparing() => TickRate::Fast,
+            _ => TickRate::Slow,
+        }
+    }
+
     /// Reads today from the clock again, so balances, warnings and checks
     /// follow a date change; the selected day stays.
     pub fn refresh_today(&mut self) {
@@ -171,14 +191,37 @@ impl App {
 
     /// Handles an event from the event queue: a key as [`App::handle_key`]
     /// does; any other event reads today from the clock again, as a new
-    /// frame follows it.
+    /// frame follows it. A tick animates the Sync dialog's spinner, and
+    /// booked activities go to the Sync dialog.
     pub fn handle_event(&mut self, event: AppEvent) -> Outcome {
+        if let AppEvent::Key(key) = event {
+            return self.handle_key(key);
+        }
+        self.refresh_today();
         match event {
-            AppEvent::Key(key) => self.handle_key(key),
-            AppEvent::Resize | AppEvent::Tick => {
-                self.refresh_today();
-                Outcome::Continue
-            }
+            AppEvent::Tick => self.with_sync_dialog(SyncDialog::tick),
+            AppEvent::BookedActivities {
+                request,
+                activities,
+            } => self.show_booked(request, &activities),
+            AppEvent::Key(_) | AppEvent::Resize => {}
+        }
+        Outcome::Continue
+    }
+
+    /// Runs `f` on the Sync dialog, if it is open.
+    fn with_sync_dialog(&mut self, f: impl FnOnce(&mut SyncDialog)) {
+        if let Overlay::Sync(sync) = &mut self.overlay {
+            f(sync);
+        }
+    }
+
+    /// Hands the `activities` booked in Moco, the answer to `request`, to
+    /// the Sync dialog.
+    fn show_booked(&mut self, request: RequestId, activities: &[BookedActivity]) {
+        let (timesheet, today) = (self.doc.timesheet(), self.today);
+        if let Overlay::Sync(sync) = &mut self.overlay {
+            sync.show_booked(request, activities, timesheet, today);
         }
     }
 
@@ -195,8 +238,14 @@ impl App {
                 None => Outcome::Continue,
             },
             Overlay::Sync(sync) => {
-                if sync.handle_key(key) == SyncOutcome::Close {
-                    self.overlay = Overlay::None;
+                match sync.handle_key(key) {
+                    SyncOutcome::Open => {}
+                    SyncOutcome::Compare => {
+                        self.last_request = self.last_request.next();
+                        sync.start_comparison(self.last_request);
+                        self.request_booked_activities();
+                    }
+                    SyncOutcome::Close => self.overlay = Overlay::None,
                 }
                 Outcome::Continue
             }
@@ -266,7 +315,20 @@ impl App {
             self.notification.show(MISSING_MOCO_CREDENTIALS);
             return Outcome::Continue;
         }
-        self.open_overlay(Overlay::Sync(SyncDialog::new()))
+        self.last_request = self.last_request.next();
+        self.overlay = Overlay::Sync(SyncDialog::new(self.selected_day(), self.last_request));
+        self.request_booked_activities();
+        Outcome::Continue
+    }
+
+    /// Asks Moco for the activities booked in the sync range the Sync dialog
+    /// is comparing, if it is.
+    fn request_booked_activities(&mut self) {
+        if let (Overlay::Sync(sync), Some(moco)) = (&self.overlay, &mut self.moco)
+            && let Some((request, range)) = sync.comparing()
+        {
+            moco.fetch_booked_activities(request, range);
+        }
     }
 
     /// Undoes or redoes a change with `step`, and selects the day of the

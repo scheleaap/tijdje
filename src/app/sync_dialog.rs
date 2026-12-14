@@ -2,6 +2,7 @@
 //! sync differences, and the buttons Synchronize and Cancel. It has no input
 //! fields, so hotkeys work without Alt.
 
+use jiff::civil::Date;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::{
@@ -9,14 +10,10 @@ use super::{
     keys::Modifiers,
     radio_group::{RadioGroup, RadioOption},
 };
-
-/// Which days around the selected day a Moco sync covers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum SyncRangeKind {
-    Day,
-    Week,
-    Month,
-}
+use crate::{
+    domain::{BookedActivity, ComparedDay, SyncRange, SyncRangeKind, Timesheet, compare_with_moco},
+    moco::RequestId,
+};
 
 /// A button of the dialog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,26 +41,48 @@ enum SyncFocus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum SyncOutcome {
     Open,
+    /// The sync range changed: a new comparison must start.
+    Compare,
     Close,
 }
 
-/// The dialog's state: the chosen sync range and the focused element.
+/// Where the comparison with Moco stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Comparison {
+    /// Waiting for Moco's answer to `request` about `range`; `ticks` counts
+    /// the clock ticks since, to animate the spinner.
+    Comparing {
+        request: RequestId,
+        range: SyncRange,
+        ticks: usize,
+    },
+    /// The days that need attention: sync differences and excluded days.
+    Compared(Vec<ComparedDay>),
+}
+
+/// The dialog's state: the chosen sync range, the comparison and the focused
+/// element.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct SyncDialog {
+    /// The day selected in the day list, which the sync range is around.
+    selected: Date,
     pub range: RadioGroup<SyncRangeKind>,
+    pub comparison: Comparison,
     focus: SyncFocus,
 }
 
 impl SyncDialog {
-    /// The dialog as it opens: Selected week chosen, and the radio group
-    /// focused.
-    pub fn new() -> Self {
+    /// The dialog as it opens around the `selected` day: Selected week
+    /// chosen, the radio group focused, and comparing that week with Moco as
+    /// `request`.
+    pub fn new(selected: Date, request: RequestId) -> Self {
         let option = |label, hotkey, value| RadioOption {
             label,
             hotkey,
             value,
         };
-        Self {
+        let mut dialog = Self {
+            selected,
             range: RadioGroup {
                 options: vec![
                     option("Selected day", 9, SyncRangeKind::Day),
@@ -72,7 +91,64 @@ impl SyncDialog {
                 ],
                 chosen: 1,
             },
+            comparison: Comparison::Compared(Vec::new()),
             focus: SyncFocus::Range,
+        };
+        dialog.start_comparison(request);
+        dialog
+    }
+
+    /// Starts comparing the chosen sync range with Moco as `request`;
+    /// results of earlier requests are ignored from now on.
+    pub fn start_comparison(&mut self, request: RequestId) {
+        let kind = self.range.options[self.range.chosen].value;
+        self.comparison = Comparison::Comparing {
+            request,
+            range: SyncRange::new(self.selected, kind),
+            ticks: 0,
+        };
+        self.fit_focus_to_buttons();
+    }
+
+    /// Returns the request and sync range of the running comparison, if
+    /// any.
+    pub fn comparing(&self) -> Option<(RequestId, SyncRange)> {
+        match self.comparison {
+            Comparison::Comparing { request, range, .. } => Some((request, range)),
+            Comparison::Compared(_) => None,
+        }
+    }
+
+    /// Whether the dialog waits for Moco.
+    pub fn is_comparing(&self) -> bool {
+        matches!(self.comparison, Comparison::Comparing { .. })
+    }
+
+    /// Advances the spinner while comparing.
+    pub fn tick(&mut self) {
+        if let Comparison::Comparing { ticks, .. } = &mut self.comparison {
+            *ticks += 1;
+        }
+    }
+
+    /// Compares `timesheet` with the `activities` Moco booked, if they answer
+    /// the current `request`; otherwise ignores them.
+    pub fn show_booked(
+        &mut self,
+        request: RequestId,
+        activities: &[BookedActivity],
+        timesheet: &Timesheet,
+        today: Date,
+    ) {
+        if let Comparison::Comparing {
+            request: current,
+            range,
+            ..
+        } = self.comparison
+            && current == request
+        {
+            self.comparison =
+                Comparison::Compared(compare_with_moco(timesheet, range, activities, today));
         }
     }
 
@@ -87,7 +163,7 @@ impl SyncDialog {
         BUTTONS
             .iter()
             .map(|&(label, button)| {
-                let state = if !is_enabled(button) {
+                let state = if !self.is_enabled(button) {
                     ButtonState::Disabled
                 } else if self.focus == SyncFocus::Button(button) {
                     ButtonState::Selected
@@ -114,29 +190,41 @@ impl SyncDialog {
             (KeyCode::Down, SyncFocus::Range) => self.change_range(RadioGroup::choose_next),
             (KeyCode::Left, SyncFocus::Button(button)) => self.select_button(button, -1),
             (KeyCode::Right, SyncFocus::Button(button)) => self.select_button(button, 1),
-            (KeyCode::Enter, SyncFocus::Range) => press(SyncButton::Synchronize),
-            (KeyCode::Enter, SyncFocus::Button(button)) => press(button),
+            (KeyCode::Enter, SyncFocus::Range) => self.press(SyncButton::Synchronize),
+            (KeyCode::Enter, SyncFocus::Button(button)) => self.press(button),
             (KeyCode::Char(c), _) => self.use_hotkey(c),
             _ => SyncOutcome::Open,
         }
     }
 
-    /// Changes the chosen range with `change`.
+    /// Changes the chosen range with `change`; asks for a new comparison if
+    /// it changed.
     fn change_range(&mut self, change: fn(&mut RadioGroup<SyncRangeKind>)) -> SyncOutcome {
+        let before = self.range.chosen;
         change(&mut self.range);
-        SyncOutcome::Open
+        self.outcome_of_range_change(before)
+    }
+
+    /// Returns `Compare` if the chosen range is no longer `before`.
+    fn outcome_of_range_change(&self, before: usize) -> SyncOutcome {
+        if self.range.chosen == before {
+            SyncOutcome::Open
+        } else {
+            SyncOutcome::Compare
+        }
     }
 
     /// Chooses the range whose hotkey is `letter`, or else presses the
     /// enabled button whose label starts with it.
     fn use_hotkey(&mut self, letter: char) -> SyncOutcome {
+        let before = self.range.chosen;
         if self.range.use_hotkey(letter) {
-            return SyncOutcome::Open;
+            return self.outcome_of_range_change(before);
         }
         BUTTONS
             .iter()
             .find(|(label, _)| label.starts_with(letter.to_ascii_uppercase()))
-            .map_or(SyncOutcome::Open, |&(_, button)| press(button))
+            .map_or(SyncOutcome::Open, |&(_, button)| self.press(button))
     }
 
     /// Moves focus `steps` places through the radio group and the enabled
@@ -144,7 +232,7 @@ impl SyncDialog {
     fn tab(&mut self, steps: isize) -> SyncOutcome {
         let stops: Vec<SyncFocus> = [SyncFocus::Range]
             .into_iter()
-            .chain(enabled_buttons().map(SyncFocus::Button))
+            .chain(self.enabled_buttons().map(SyncFocus::Button))
             .collect();
         let current = stops.iter().position(|&stop| stop == self.focus);
         let next = current.map_or(0, |i| {
@@ -157,33 +245,45 @@ impl SyncDialog {
     /// Selects the enabled button `steps` places from `button`, stopping at
     /// the first and the last.
     fn select_button(&mut self, button: SyncButton, steps: isize) -> SyncOutcome {
-        let buttons: Vec<SyncButton> = enabled_buttons().collect();
+        let buttons: Vec<SyncButton> = self.enabled_buttons().collect();
         let current = buttons.iter().position(|&b| b == button).unwrap_or(0) as isize;
         let next = (current + steps).clamp(0, buttons.len() as isize - 1) as usize;
         self.focus = SyncFocus::Button(buttons[next]);
         SyncOutcome::Open
     }
-}
 
-/// Whether `button` can act. Synchronize can't until a comparison with Moco
-/// found sync differences, which no comparison does yet.
-fn is_enabled(button: SyncButton) -> bool {
-    button != SyncButton::Synchronize
-}
+    /// Moves focus off a button that can no longer act, to the next enabled
+    /// one.
+    fn fit_focus_to_buttons(&mut self) {
+        if let SyncFocus::Button(button) = self.focus
+            && !self.is_enabled(button)
+        {
+            self.select_button(button, 1);
+        }
+    }
 
-/// Returns the enabled buttons in screen order.
-fn enabled_buttons() -> impl Iterator<Item = SyncButton> {
-    BUTTONS
-        .into_iter()
-        .map(|(_, button)| button)
-        .filter(|&button| is_enabled(button))
-}
+    /// Whether `button` can act. Synchronize can only once a comparison
+    /// with Moco found sync differences.
+    fn is_enabled(&self, button: SyncButton) -> bool {
+        button != SyncButton::Synchronize
+            || matches!(&self.comparison, Comparison::Compared(days)
+                if days.iter().any(ComparedDay::is_sync_difference))
+    }
 
-/// Returns what pressing `button` means; a disabled button does nothing.
-fn press(button: SyncButton) -> SyncOutcome {
-    match button {
-        _ if !is_enabled(button) => SyncOutcome::Open,
-        SyncButton::Synchronize => SyncOutcome::Open,
-        SyncButton::Cancel => SyncOutcome::Close,
+    /// Returns the enabled buttons in screen order.
+    fn enabled_buttons(&self) -> impl Iterator<Item = SyncButton> {
+        BUTTONS
+            .into_iter()
+            .map(|(_, button)| button)
+            .filter(|&button| self.is_enabled(button))
+    }
+
+    /// Returns what pressing `button` means; a disabled button does nothing.
+    fn press(&self, button: SyncButton) -> SyncOutcome {
+        match button {
+            _ if !self.is_enabled(button) => SyncOutcome::Open,
+            SyncButton::Synchronize => SyncOutcome::Open,
+            SyncButton::Cancel => SyncOutcome::Close,
+        }
     }
 }
