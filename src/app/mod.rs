@@ -34,6 +34,7 @@ use crate::{
     clipboard::Clipboard,
     clock::Clock,
     domain::Timesheet,
+    events::AppEvent,
     store::{self, FileSystem, LoadError},
 };
 
@@ -147,6 +148,19 @@ impl App {
         let outcome = self.dispatch_key(key);
         self.tracking.fit_focus_to_period(self.doc.timesheet());
         outcome
+    }
+
+    /// Handles an event from the event queue: a key as [`App::handle_key`]
+    /// does; any other event reads today from the clock again, as a new
+    /// frame follows it.
+    pub fn handle_event(&mut self, event: AppEvent) -> Outcome {
+        match event {
+            AppEvent::Key(key) => self.handle_key(key),
+            AppEvent::Resize | AppEvent::Tick => {
+                self.refresh_today();
+                Outcome::Continue
+            }
+        }
     }
 
     /// Runs the steps every key needs, then hands the key to whoever has the

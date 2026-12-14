@@ -1,17 +1,14 @@
-use std::{env, path::PathBuf, process::ExitCode, time::Duration};
+use std::{env, path::PathBuf, process::ExitCode};
 
-use ratatui::crossterm::event::{self, Event, KeyEventKind};
 use tijdje::{
     app::{App, Outcome},
     cli::{self, Invocation},
     clipboard::SystemClipboard,
     clock::SystemClock,
+    events::{self, EventQueue, TickRate},
     store::RealFileSystem,
     terminal, wide_symbols,
 };
-
-/// How long the event loop waits for an event before checking the clock again.
-const CLOCK_CHECK_INTERVAL: Duration = Duration::from_secs(60);
 
 fn default_timesheet_path() -> PathBuf {
     let home = env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
@@ -57,17 +54,14 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let mut queue = EventQueue::new();
+    events::spawn_terminal_reader(queue.sender());
     let result = (|| -> std::io::Result<()> {
         loop {
-            app.refresh_today();
             wide_symbols::draw(&mut terminal, &mut std::io::stdout(), |frame| {
                 app.render(frame);
             })?;
-            if event::poll(CLOCK_CHECK_INTERVAL)?
-                && let Event::Key(key) = event::read()?
-                && key.kind == KeyEventKind::Press
-                && app.handle_key(key) == Outcome::Quit
-            {
+            if app.handle_event(queue.next(TickRate::Slow)?) == Outcome::Quit {
                 return Ok(());
             }
         }

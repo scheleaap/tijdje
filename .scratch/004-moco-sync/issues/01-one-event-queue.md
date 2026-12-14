@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Key events reach `App` through the event queue, read on a separate thread
-- [ ] Clock ticks arrive as events and keep today's date current, as the clock check does now
-- [ ] `App::handle_event` is public and handles key and tick events
-- [ ] Ticks can be made faster while a background job runs (needed for spinners), and slow otherwise
-- [ ] All existing tests pass unchanged; `mise run lint` passes
-- [ ] Quitting still restores the terminal, also when the reader thread is blocked waiting for input
+- [x] Key events reach `App` through the event queue, read on a separate thread
+- [x] Clock ticks arrive as events and keep today's date current, as the clock check does now
+- [x] `App::handle_event` is public and handles key and tick events
+- [x] Ticks can be made faster while a background job runs (needed for spinners), and slow otherwise
+- [x] All existing tests pass unchanged; `mise run lint` passes
+- [x] Quitting still restores the terminal, also when the reader thread is blocked waiting for input
