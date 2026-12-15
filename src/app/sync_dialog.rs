@@ -33,8 +33,13 @@ type ButtonSlot = (&'static str, char, SyncButton);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SyncFocus {
     Range,
+    Table,
     Button(SyncButton),
 }
+
+/// The number of day rows the table shows at once, below its column
+/// headers.
+pub(super) const SHOWN_DAY_ROWS: usize = 5;
 
 /// What `App` must do after a key in the dialog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +49,8 @@ pub(super) enum SyncOutcome {
     /// pressed.
     Compare,
     Close,
+    /// The dialog closes without syncing, and the day list selects this day.
+    GoTo(Date),
 }
 
 /// Where the comparison with Moco stands.
@@ -62,14 +69,19 @@ pub(super) enum Comparison {
     Failed(String),
 }
 
-/// The dialog's state: the chosen sync range, the comparison and the focused
-/// element.
+/// The dialog's state: the chosen sync range, the comparison, the selected
+/// row of its table and the focused element.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct SyncDialog {
     /// The day selected in the day list, which the sync range is around.
     selected: Date,
     pub range: RadioGroup<SyncRangeKind>,
     pub comparison: Comparison,
+    /// The index of the selected day row of the table.
+    selected_row: usize,
+    /// The index of the topmost day row shown; the table scrolls to keep
+    /// the selected row among the [`SHOWN_DAY_ROWS`] from here.
+    first_shown_row: usize,
     focus: SyncFocus,
 }
 
@@ -94,6 +106,8 @@ impl SyncDialog {
                 chosen: 1,
             },
             comparison: Comparison::Compared(Vec::new()),
+            selected_row: 0,
+            first_shown_row: 0,
             focus: SyncFocus::Range,
         };
         dialog.start_comparison(request);
@@ -109,7 +123,9 @@ impl SyncDialog {
             range: SyncRange::new(self.selected, kind),
             ticks: 0,
         };
-        self.fit_focus_to_buttons();
+        self.selected_row = 0;
+        self.first_shown_row = 0;
+        self.fit_focus();
     }
 
     /// Returns the request and sync range of the running comparison, if
@@ -159,6 +175,20 @@ impl SyncDialog {
         }
     }
 
+    /// Returns the index of the selected day row while the table has focus.
+    pub fn focused_row(&self) -> Option<usize> {
+        (self.focus == SyncFocus::Table).then_some(self.selected_row)
+    }
+
+    /// Returns the day rows the table shows, scrolled to keep the selected
+    /// row in view, each with its index; none while comparing.
+    pub fn shown_day_rows(&self) -> impl Iterator<Item = (usize, &ComparedDay)> {
+        self.day_rows()
+            .enumerate()
+            .skip(self.first_shown_row)
+            .take(SHOWN_DAY_ROWS)
+    }
+
     /// Whether the radio group has focus.
     pub fn range_focused(&self) -> bool {
         self.focus == SyncFocus::Range
@@ -183,10 +213,10 @@ impl SyncDialog {
     }
 
     /// Handles a key: Tab/Shift+Tab move focus, ↑/↓ change the range in the
-    /// radio group, ←/→ move between buttons, Enter presses the focused
-    /// button (the default button in the radio group), a hotkey chooses a
-    /// range or presses a button, and Esc cancels. Keys with modifiers do
-    /// nothing.
+    /// radio group or move the table's selection, ←/→ move between buttons,
+    /// Enter presses the focused button (the default button in the radio
+    /// group) or goes to the selected row's day, a hotkey chooses a range or
+    /// presses a button, and Esc cancels. Keys with modifiers do nothing.
     pub fn handle_key(&mut self, key: KeyEvent) -> SyncOutcome {
         match (key.code, self.focus) {
             _ if Modifiers::of(key) != Modifiers::None => SyncOutcome::Open,
@@ -195,9 +225,12 @@ impl SyncDialog {
             (KeyCode::BackTab, _) => self.tab(-1),
             (KeyCode::Up, SyncFocus::Range) => self.change_range(RadioGroup::choose_previous),
             (KeyCode::Down, SyncFocus::Range) => self.change_range(RadioGroup::choose_next),
+            (KeyCode::Up, SyncFocus::Table) => self.select_row(-1),
+            (KeyCode::Down, SyncFocus::Table) => self.select_row(1),
             (KeyCode::Left, SyncFocus::Button(button)) => self.select_button(button, -1),
             (KeyCode::Right, SyncFocus::Button(button)) => self.select_button(button, 1),
             (KeyCode::Enter, SyncFocus::Range) => self.press(self.slots()[0].2),
+            (KeyCode::Enter, SyncFocus::Table) => self.go_to_selected_day(),
             (KeyCode::Enter, SyncFocus::Button(button)) => self.press(button),
             (KeyCode::Char(c), _) => self.use_hotkey(c),
             _ => SyncOutcome::Open,
@@ -234,11 +267,13 @@ impl SyncDialog {
             .map_or(SyncOutcome::Open, |(_, _, button)| self.press(button))
     }
 
-    /// Moves focus `steps` places through the radio group and the enabled
-    /// buttons, wrapping around.
+    /// Moves focus `steps` places through the radio group, the table if it
+    /// has day rows, and the enabled buttons, wrapping around.
     fn tab(&mut self, steps: isize) -> SyncOutcome {
+        let table = self.day_rows().next().map(|_| SyncFocus::Table);
         let stops: Vec<SyncFocus> = [SyncFocus::Range]
             .into_iter()
+            .chain(table)
             .chain(self.enabled_buttons().map(SyncFocus::Button))
             .collect();
         let current = stops.iter().position(|&stop| stop == self.focus);
@@ -247,6 +282,25 @@ impl SyncDialog {
         });
         self.focus = stops[next];
         SyncOutcome::Open
+    }
+
+    /// Selects the day row `steps` rows from the selected one, stopping at
+    /// the first and the last, and scrolls the table to keep it in view.
+    fn select_row(&mut self, steps: isize) -> SyncOutcome {
+        let last = self.day_rows().count().saturating_sub(1);
+        self.selected_row = self.selected_row.saturating_add_signed(steps).min(last);
+        self.first_shown_row = self.first_shown_row.clamp(
+            (self.selected_row + 1).saturating_sub(SHOWN_DAY_ROWS),
+            self.selected_row,
+        );
+        SyncOutcome::Open
+    }
+
+    /// Returns going to the selected day row's day.
+    fn go_to_selected_day(&self) -> SyncOutcome {
+        self.day_rows()
+            .nth(self.selected_row)
+            .map_or(SyncOutcome::Open, |day| SyncOutcome::GoTo(day.date))
     }
 
     /// Selects the enabled button `steps` places from `button`, stopping at
@@ -259,13 +313,27 @@ impl SyncDialog {
         SyncOutcome::Open
     }
 
-    /// Moves focus off a button that can no longer act, to the next enabled
-    /// one.
-    fn fit_focus_to_buttons(&mut self) {
+    /// Moves focus off an element that can no longer act: off a table
+    /// without day rows, to the first enabled button, and off a disabled
+    /// button, to the next enabled one.
+    fn fit_focus(&mut self) {
+        if self.focus == SyncFocus::Table && self.day_rows().next().is_none() {
+            let first_button = self.enabled_buttons().next();
+            self.focus = first_button.map_or(SyncFocus::Range, SyncFocus::Button);
+        }
         if let SyncFocus::Button(button) = self.focus
             && !self.is_enabled(button)
         {
             self.select_button(button, 1);
+        }
+    }
+
+    /// Returns the days the table has a row for: none while comparing or
+    /// after a failed comparison.
+    fn day_rows(&self) -> impl Iterator<Item = &ComparedDay> {
+        match &self.comparison {
+            Comparison::Compared(days) => days.iter(),
+            Comparison::Comparing { .. } | Comparison::Failed(_) => [].iter(),
         }
     }
 

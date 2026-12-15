@@ -245,6 +245,7 @@ fn with_a_difference_synchronize_is_enabled() {
 
     // When
     answer(&mut app, moco.last_request(), this_week());
+    press(&mut app, KeyCode::Tab); // the table
     press(&mut app, KeyCode::Tab);
 
     // Then
@@ -300,6 +301,7 @@ fn a_range_change_moves_focus_from_synchronize_to_cancel() {
     // Given
     let (mut app, moco) = app_with_dialog();
     answer(&mut app, moco.last_request(), this_week());
+    press(&mut app, KeyCode::Tab); // the table
     press(&mut app, KeyCode::Tab);
 
     // When

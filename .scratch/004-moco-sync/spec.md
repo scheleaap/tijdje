@@ -79,7 +79,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 46. As a consultant, I want Esc or Cancel during the sync to stop after the current request, so that I can interrupt safely.
 47. As a consultant, I want Cancel to become Close when the sync is done, so that the label says what happens.
 48. As a consultant, I want Esc to work like Cancel/Close at all times, so that Esc always gets me out.
-49. As a consultant, I want hotkeys s for Synchronize (or Retry's position) and c for Cancel/Close, without Alt, so that the dialog follows the UI guidelines for dialogs without input fields.
+49. As a consultant, I want hotkeys s for Synchronize, r for Retry and c for Cancel/Close, without Alt, so that the dialog follows the UI guidelines for dialogs without input fields.
 
 ## Implementation Decisions
 
@@ -116,7 +116,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
   - comparing: spinner row, Synchronize disabled;
   - compared with differences: day rows, Synchronize enabled;
   - no differences: message row, Synchronize disabled;
-  - comparison failed: error row, Retry in place of Synchronize;
+  - comparison failed: error row, **R**etry in place of Synchronize;
   - syncing: per-row spinner/✓/✗, the range, Synchronize and Enter on the list locked;
   - synced: Cancel becomes Close.
 - The dialog writes days in sequence, one day's writes at a time, so stopping after the current request is well-defined.
