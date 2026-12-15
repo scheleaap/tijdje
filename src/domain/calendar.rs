@@ -68,7 +68,7 @@ pub fn weekday_on_or_before(date: Date) -> Date {
     }
 }
 
-/// `date` itself on a weekday, or the Monday after on a weekend.
+/// Returns `date` itself on a weekday, or the Monday after on a weekend.
 pub fn weekday_on_or_after(date: Date) -> Date {
     if is_weekend(date) {
         next_weekday(date)

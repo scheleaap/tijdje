@@ -8,15 +8,20 @@ use super::{Day, Minutes, Seconds, Timesheet, calendar};
 /// Which days around the selected day a Moco sync covers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncRangeKind {
+    /// The selected day only.
     Day,
+    /// Monday to Friday of the selected day's week.
     Week,
+    /// The weekdays of the selected day's calendar month.
     Month,
 }
 
 /// The days a Moco sync covers: the weekdays from `first` to `last`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SyncRange {
+    /// The first day, which may fall on a weekend.
     pub first: Date,
+    /// The last day, which may fall on a weekend.
     pub last: Date,
 }
 
@@ -95,14 +100,20 @@ pub enum DayComparison {
     },
     /// The day's worked time can't be trusted, for `reason`; it is never
     /// synced.
-    Excluded { reason: String },
+    Excluded {
+        /// Why the day's worked time can't be trusted, e.g. its
+        /// consistency failure.
+        reason: String,
+    },
 }
 
 /// A day of the sync range that needs attention: a sync difference or an
 /// excluded day.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComparedDay {
+    /// The day.
     pub date: Date,
+    /// How it compares, and why it needs attention.
     pub comparison: DayComparison,
 }
 
