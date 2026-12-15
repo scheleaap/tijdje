@@ -15,7 +15,7 @@ use tijdje::{
         AppEvent,
         ports::{Moco, RequestId},
     },
-    domain::{ActivityWrite, BookedActivity, SyncRange},
+    domain::{ActivityId, ActivityWrite, BookedActivity, Seconds, SyncRange},
     events::{EventQueue, Received},
     moco::{
         MOCO_PROJECT_ID, MOCO_TASK_ID,
@@ -114,14 +114,14 @@ fn booked_activities_are_the_users_activities_on_the_task_in_the_range() {
         booked.unwrap(),
         vec![
             BookedActivity {
-                id: 7_770_001,
+                id: ActivityId(7_770_001),
                 date: date(2026, 11, 9),
-                seconds: 9000,
+                seconds: Seconds(9000),
             },
             BookedActivity {
-                id: 7_770_002,
+                id: ActivityId(7_770_002),
                 date: date(2026, 11, 11),
-                seconds: 1800,
+                seconds: Seconds(1800),
             },
         ]
     );
@@ -195,7 +195,7 @@ fn booked_activities_follow_the_pages_until_no_next_page_remains() {
     assert_eq!(
         booked
             .iter()
-            .map(|activity| activity.id)
+            .map(|activity| activity.id.0)
             .collect::<Vec<_>>(),
         [1, 2, 3]
     );
@@ -238,9 +238,9 @@ fn a_fetch_through_the_port_posts_its_result_to_the_event_queue() {
         Some(AppEvent::BookedActivities {
             request,
             activities: Ok(vec![BookedActivity {
-                id: 42,
+                id: ActivityId(42),
                 date: day,
-                seconds: 600,
+                seconds: Seconds(600),
             }]),
         })
     );
@@ -405,7 +405,7 @@ fn a_create_posts_the_date_project_task_and_seconds_without_a_description() {
     // When
     let result = client(&server).write_day(&[ActivityWrite::Create {
         date: date(2026, 11, 11),
-        seconds: 27_000,
+        seconds: Seconds(27_000),
     }]);
 
     // Then
@@ -442,10 +442,12 @@ fn an_update_puts_only_the_seconds_and_the_deletes_follow_in_order() {
     // When
     let result = client(&server).write_day(&[
         ActivityWrite::Update {
-            id: 7_770_001,
-            seconds: 27_000,
+            id: ActivityId(7_770_001),
+            seconds: Seconds(27_000),
         },
-        ActivityWrite::Delete { id: 7_770_002 },
+        ActivityWrite::Delete {
+            id: ActivityId(7_770_002),
+        },
     ]);
 
     // Then
@@ -469,8 +471,8 @@ fn a_day_stops_at_its_first_failed_write_and_reports_it() {
 
     // When
     let result = client(&server).write_day(&[
-        ActivityWrite::Delete { id: 1 },
-        ActivityWrite::Delete { id: 2 },
+        ActivityWrite::Delete { id: ActivityId(1) },
+        ActivityWrite::Delete { id: ActivityId(2) },
     ]);
 
     // Then
@@ -491,8 +493,8 @@ fn write_message(status: u16, body: &str) -> String {
     });
     client(&server)
         .write_day(&[ActivityWrite::Update {
-            id: 7_770_001,
-            seconds: 3600,
+            id: ActivityId(7_770_001),
+            seconds: Seconds(3600),
         }])
         .unwrap_err()
         .0
@@ -558,7 +560,9 @@ fn a_slow_write_times_out() {
 
     // When
     let error = client
-        .write_day(&[ActivityWrite::Delete { id: 7_770_001 }])
+        .write_day(&[ActivityWrite::Delete {
+            id: ActivityId(7_770_001),
+        }])
         .unwrap_err();
 
     // Then
@@ -578,7 +582,7 @@ fn a_day_written_through_the_port_posts_its_result_to_the_event_queue() {
     let request = RequestId::default().next();
 
     // When
-    moco.write_day(request, vec![ActivityWrite::Delete { id: 42 }]);
+    moco.write_day(request, vec![ActivityWrite::Delete { id: ActivityId(42) }]);
 
     // Then
     let event = iter::repeat_with(|| queue.next(Duration::from_millis(100)).unwrap())

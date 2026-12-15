@@ -17,7 +17,7 @@ use tijdje::{
         App, AppEvent, TickRate,
         ports::{Moco, MocoError, RequestId},
     },
-    domain::{ActivityWrite, BookedActivity, SyncRange, SyncRangeKind},
+    domain::{ActivityId, ActivityWrite, BookedActivity, Seconds, SyncRange, SyncRangeKind},
 };
 
 const COMPARING: &str = "Comparing with Moco…";
@@ -85,9 +85,9 @@ fn app_with_dialog() -> (App, FakeMoco) {
 /// A Moco activity on `date` lasting `minutes`.
 fn activity(id: u64, date: Date, minutes: i64) -> BookedActivity {
     BookedActivity {
-        id,
+        id: ActivityId(id),
         date,
-        seconds: minutes * 60,
+        seconds: Seconds(minutes * 60),
     }
 }
 

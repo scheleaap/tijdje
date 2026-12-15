@@ -6,8 +6,8 @@ mod common;
 use common::{day, period};
 use jiff::civil::{Date, date};
 use tijdje::domain::{
-    ActivityWrite, BookedActivity, ComparedDay, DayComparison, Minutes, Period, PeriodType,
-    SyncRange, SyncRangeKind, Timesheet, compare_with_moco, reconcile,
+    ActivityId, ActivityWrite, BookedActivity, ComparedDay, DayComparison, Minutes, Period,
+    PeriodType, Seconds, SyncRange, SyncRangeKind, Timesheet, compare_with_moco, reconcile,
 };
 
 /// The days of the sync range of `kind` around `selected`.
@@ -89,7 +89,11 @@ fn timesheet(days: Vec<(Date, Vec<Period>)>) -> Timesheet {
 
 /// A Moco activity with `id` on `date` lasting `seconds`.
 fn activity(id: u64, date: Date, seconds: i64) -> BookedActivity {
-    BookedActivity { id, date, seconds }
+    BookedActivity {
+        id: ActivityId(id),
+        date,
+        seconds: Seconds(seconds),
+    }
 }
 
 /// Mon 9 to Fri 13 Nov 2026.
@@ -229,8 +233,8 @@ fn reconciling_to_zero_deletes_every_activity() {
     assert_eq!(
         writes,
         [
-            ActivityWrite::Delete { id: 1 },
-            ActivityWrite::Delete { id: 2 }
+            ActivityWrite::Delete { id: ActivityId(1) },
+            ActivityWrite::Delete { id: ActivityId(2) }
         ]
     );
 }
@@ -248,7 +252,7 @@ fn reconciling_a_day_without_activities_creates_one_with_the_target() {
         writes,
         [ActivityWrite::Create {
             date: date(2026, 11, 9),
-            seconds: 5400,
+            seconds: Seconds(5400),
         }]
     );
 }
@@ -272,11 +276,11 @@ fn reconciling_updates_the_first_activity_and_deletes_the_others() {
         writes,
         [
             ActivityWrite::Update {
-                id: 7,
-                seconds: 4500
+                id: ActivityId(7),
+                seconds: Seconds(4500)
             },
-            ActivityWrite::Delete { id: 5 },
-            ActivityWrite::Delete { id: 4 },
+            ActivityWrite::Delete { id: ActivityId(5) },
+            ActivityWrite::Delete { id: ActivityId(4) },
         ]
     );
 }

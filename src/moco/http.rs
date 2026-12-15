@@ -13,7 +13,7 @@ use crate::{
         AppEvent,
         ports::{Moco, MocoError, RequestId},
     },
-    domain::{ActivityWrite, BookedActivity, SyncRange},
+    domain::{ActivityId, ActivityWrite, BookedActivity, Seconds, SyncRange},
     events::EventSender,
 };
 
@@ -42,9 +42,9 @@ struct Activity {
 impl From<Activity> for BookedActivity {
     fn from(activity: Activity) -> Self {
         Self {
-            id: activity.id,
+            id: ActivityId(activity.id),
             date: activity.date,
-            seconds: activity.seconds,
+            seconds: Seconds(activity.seconds),
         }
     }
 }
@@ -185,11 +185,11 @@ impl MocoClient {
                     date,
                     project_id: MOCO_PROJECT_ID,
                     task_id: MOCO_TASK_ID,
-                    seconds,
+                    seconds: seconds.0,
                 }),
             ActivityWrite::Update { id, seconds } => self
                 .authorized(self.agent.put(self.url(&format!("activities/{id}"))))
-                .send_json(DurationChange { seconds }),
+                .send_json(DurationChange { seconds: seconds.0 }),
             ActivityWrite::Delete { id } => self
                 .authorized(self.agent.delete(self.url(&format!("activities/{id}"))))
                 .call(),

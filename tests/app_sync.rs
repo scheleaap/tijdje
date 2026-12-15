@@ -13,7 +13,7 @@ use tijdje::{
         App, AppEvent, TickRate,
         ports::{Moco, MocoError, RequestId},
     },
-    domain::{ActivityWrite, BookedActivity, SyncRange},
+    domain::{ActivityId, ActivityWrite, BookedActivity, Seconds, SyncRange},
 };
 
 /// The requests made to a [`FakeMoco`], oldest first.
@@ -77,9 +77,9 @@ const TIMESHEET_YAML: &str = r#"days:
 /// A Moco activity on `date` lasting `minutes`.
 fn activity(id: u64, date: Date, minutes: i64) -> BookedActivity {
     BookedActivity {
-        id,
+        id: ActivityId(id),
         date,
-        seconds: minutes * 60,
+        seconds: Seconds(minutes * 60),
     }
 }
 
@@ -138,8 +138,8 @@ fn synchronize_writes_the_first_sync_difference() {
     assert_eq!(
         writes[0].1,
         [ActivityWrite::Update {
-            id: 1,
-            seconds: 7200
+            id: ActivityId(1),
+            seconds: Seconds(7200)
         }]
     );
 }
@@ -180,10 +180,10 @@ fn a_written_day_gets_a_check_mark_and_the_next_day_is_written() {
         moco.writes()[1].1,
         [
             ActivityWrite::Update {
-                id: 2,
-                seconds: 3600
+                id: ActivityId(2),
+                seconds: Seconds(3600)
             },
-            ActivityWrite::Delete { id: 3 },
+            ActivityWrite::Delete { id: ActivityId(3) },
         ]
     );
 }
@@ -209,8 +209,8 @@ fn a_refused_day_gets_a_cross_and_the_sync_continues() {
     assert_eq!(
         writes[1].1[0],
         ActivityWrite::Update {
-            id: 2,
-            seconds: 3600
+            id: ActivityId(2),
+            seconds: Seconds(3600)
         }
     );
 }
@@ -266,7 +266,7 @@ fn excluded_days_are_not_written() {
     // Then: Mon, Tue and Thu, but not the excluded Wed
     let writes = moco.writes();
     assert_eq!(writes.len(), 3);
-    assert_eq!(writes[2].1, [ActivityWrite::Delete { id: 4 }]);
+    assert_eq!(writes[2].1, [ActivityWrite::Delete { id: ActivityId(4) }]);
     let rows = rows_of(&mut app);
     let wednesday = row_containing(&rows, "wo 11 nov │");
     assert!(!wednesday.contains('✓'), "{wednesday}");

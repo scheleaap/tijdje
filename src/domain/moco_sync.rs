@@ -3,7 +3,7 @@
 
 use jiff::{ToSpan, civil::Date};
 
-use super::{Day, Minutes, Timesheet, calendar};
+use super::{Day, Minutes, Seconds, Timesheet, calendar};
 
 /// Which days around the selected day a Moco sync covers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,15 +60,26 @@ impl SyncRange {
 /// The only project a Moco sync covers, for now.
 pub const SYNCED_PROJECT: &str = "Otto";
 
+/// Moco's ID of an activity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ActivityId(pub u64);
+
+impl std::fmt::Display for ActivityId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 /// A Moco activity on the synced project's task, as far as the domain needs
 /// it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BookedActivity {
     /// Moco's ID of the activity.
-    pub id: u64,
+    pub id: ActivityId,
+    /// The day the activity is booked on.
     pub date: Date,
-    /// The activity's duration; Moco keeps seconds.
-    pub seconds: i64,
+    /// The activity's duration.
+    pub seconds: Seconds,
 }
 
 /// How a day of the sync range compares between Tijdje and Moco, if it
@@ -151,12 +162,12 @@ fn exclusion_reason(day: &Day, date: Date, today: Date) -> Option<String> {
 /// Returns the total duration of the activities in `booked` on `date`,
 /// rounded to whole minutes.
 fn booked_time_on(booked: &[BookedActivity], date: Date) -> Minutes {
-    let seconds: i64 = booked
+    let seconds: Seconds = booked
         .iter()
         .filter(|activity| activity.date == date)
         .map(|activity| activity.seconds)
         .sum();
-    Minutes(i32::try_from((seconds + 30).div_euclid(60)).unwrap_or(i32::MAX))
+    Minutes(i32::try_from((seconds.0 + 30).div_euclid(60)).unwrap_or(i32::MAX))
 }
 
 /// A write to Moco that a reconcile decides on, for one activity on the
@@ -165,12 +176,25 @@ fn booked_time_on(booked: &[BookedActivity], date: Date) -> Minutes {
 pub enum ActivityWrite {
     /// Creates an activity on `date` lasting `seconds`, without a
     /// description.
-    Create { date: Date, seconds: i64 },
+    Create {
+        /// The day to book the activity on.
+        date: Date,
+        /// The activity's duration.
+        seconds: Seconds,
+    },
     /// Sets the duration of activity `id` to `seconds`; its description
     /// stays.
-    Update { id: u64, seconds: i64 },
+    Update {
+        /// The activity to change.
+        id: ActivityId,
+        /// Its new duration.
+        seconds: Seconds,
+    },
     /// Deletes activity `id`.
-    Delete { id: u64 },
+    Delete {
+        /// The activity to delete.
+        id: ActivityId,
+    },
 }
 
 /// Returns the writes that make the time booked on `date` equal `target`,
@@ -179,13 +203,13 @@ pub enum ActivityWrite {
 /// without activities, one is created; otherwise the first is updated and
 /// the others are deleted.
 pub fn reconcile(date: Date, target: Minutes, booked: &[BookedActivity]) -> Vec<ActivityWrite> {
-    let on_date: Vec<u64> = booked
+    let on_date: Vec<ActivityId> = booked
         .iter()
         .filter(|activity| activity.date == date)
         .map(|activity| activity.id)
         .collect();
-    let seconds = i64::from(target.0) * 60;
-    let deletes = |ids: &[u64]| -> Vec<ActivityWrite> {
+    let seconds = Seconds::from(target);
+    let deletes = |ids: &[ActivityId]| -> Vec<ActivityWrite> {
         ids.iter().map(|&id| ActivityWrite::Delete { id }).collect()
     };
     match on_date.as_slice() {

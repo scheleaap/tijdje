@@ -11,7 +11,7 @@ use tijdje::{
         App, AppEvent,
         ports::{Moco, RequestId},
     },
-    domain::{ActivityWrite, BookedActivity, SyncRange},
+    domain::{ActivityId, ActivityWrite, BookedActivity, Seconds, SyncRange},
 };
 
 /// Wed 11 Nov 2026, today and the selected day.
@@ -52,9 +52,9 @@ fn answer_with_booked(app: &mut App, moco: &FakeMoco, days: &[Date]) {
     let activities = (1..)
         .zip(days)
         .map(|(id, &date)| BookedActivity {
-            id,
+            id: ActivityId(id),
             date,
-            seconds: 3600,
+            seconds: Seconds(3600),
         })
         .collect();
     app.handle_event(AppEvent::BookedActivities {

@@ -116,3 +116,19 @@ impl Sum for Minutes {
         iter.fold(Self::default(), Add::add)
     }
 }
+
+/// A signed amount of time in seconds, as Moco keeps durations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub struct Seconds(pub i64);
+
+impl From<Minutes> for Seconds {
+    fn from(minutes: Minutes) -> Self {
+        Self(i64::from(minutes.0) * 60)
+    }
+}
+
+impl Sum for Seconds {
+    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+        Self(iter.map(|seconds| seconds.0).sum())
+    }
+}
