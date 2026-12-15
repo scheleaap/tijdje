@@ -121,6 +121,20 @@ impl Sum for Minutes {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct Seconds(pub i64);
 
+impl Seconds {
+    /// Formats the duration like `1:05`, or `1:05:30` when it is not a
+    /// whole number of minutes.
+    pub fn format_clock(self) -> String {
+        let sign = if self.0 < 0 { "-" } else { "" };
+        let abs = self.0.unsigned_abs();
+        let (hours, minutes, seconds) = (abs / 3600, abs / 60 % 60, abs % 60);
+        match seconds {
+            0 => format!("{sign}{hours}:{minutes:02}"),
+            _ => format!("{sign}{hours}:{minutes:02}:{seconds:02}"),
+        }
+    }
+}
+
 impl From<Minutes> for Seconds {
     fn from(minutes: Minutes) -> Self {
         Self(i64::from(minutes.0) * 60)

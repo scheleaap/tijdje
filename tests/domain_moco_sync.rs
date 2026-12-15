@@ -128,17 +128,21 @@ fn a_sync_difference_is_a_day_whose_worked_time_differs_from_its_booked_time() {
         date: date(2026, 11, day),
         comparison: DayComparison::Differs {
             worked: Minutes(worked),
-            booked: Minutes(booked),
+            booked: Seconds(booked),
         },
     };
     assert_eq!(
         compared,
-        [differs(10, 120, 60), differs(11, 0, 15), differs(12, 90, 0)]
+        [
+            differs(10, 120, 3600),
+            differs(11, 0, 900),
+            differs(12, 90, 0)
+        ]
     );
 }
 
 #[test]
-fn worked_and_booked_time_are_compared_in_whole_minutes() {
+fn worked_and_booked_time_are_compared_to_the_second() {
     // Given: 1h booked as 59m59s, and 29s on a day without worked time
     let timesheet = timesheet(vec![(
         date(2026, 11, 9),
@@ -153,7 +157,14 @@ fn worked_and_booked_time_are_compared_in_whole_minutes() {
     let compared = compare_with_moco(&timesheet, week(), &booked, TODAY);
 
     // Then
-    assert_eq!(compared, []);
+    let differs = |day, worked, booked| ComparedDay {
+        date: date(2026, 11, day),
+        comparison: DayComparison::Differs {
+            worked: Minutes(worked),
+            booked: Seconds(booked),
+        },
+    };
+    assert_eq!(compared, [differs(9, 60, 3599), differs(10, 0, 29)]);
 }
 
 #[test]

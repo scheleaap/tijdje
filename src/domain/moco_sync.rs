@@ -87,7 +87,12 @@ pub struct BookedActivity {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DayComparison {
     /// The worked time on the synced project differs from the booked time.
-    Differs { worked: Minutes, booked: Minutes },
+    Differs {
+        /// The worked time on the synced project, in Tijdje.
+        worked: Minutes,
+        /// The booked time, in Moco.
+        booked: Seconds,
+    },
     /// The day's worked time can't be trusted, for `reason`; it is never
     /// synced.
     Excluded { reason: String },
@@ -109,8 +114,8 @@ impl ComparedDay {
 }
 
 /// Returns the days of `range` whose worked time on [`SYNCED_PROJECT`] in
-/// `timesheet` differs from their time booked in `booked`, in whole
-/// minutes, and the days excluded for a consistency failure or an open
+/// `timesheet` differs from their time booked in `booked`, to the second,
+/// and the days excluded for a consistency failure or an open
 /// period; in date order. Activities outside the range are ignored.
 pub fn compare_with_moco(
     timesheet: &Timesheet,
@@ -140,7 +145,7 @@ fn compare_day(
         None => {
             let worked = day.worked_time_on_project(SYNCED_PROJECT);
             let booked = booked_time_on(booked, date);
-            (worked != booked).then_some(DayComparison::Differs { worked, booked })
+            (Seconds::from(worked) != booked).then_some(DayComparison::Differs { worked, booked })
         }
     }
 }
@@ -159,15 +164,13 @@ fn exclusion_reason(day: &Day, date: Date, today: Date) -> Option<String> {
         })
 }
 
-/// Returns the total duration of the activities in `booked` on `date`,
-/// rounded to whole minutes.
-fn booked_time_on(booked: &[BookedActivity], date: Date) -> Minutes {
-    let seconds: Seconds = booked
+/// Returns the total duration of the activities in `booked` on `date`.
+fn booked_time_on(booked: &[BookedActivity], date: Date) -> Seconds {
+    booked
         .iter()
         .filter(|activity| activity.date == date)
         .map(|activity| activity.seconds)
-        .sum();
-    Minutes(i32::try_from((seconds.0 + 30).div_euclid(60)).unwrap_or(i32::MAX))
+        .sum()
 }
 
 /// A write to Moco that a reconcile decides on, for one activity on the

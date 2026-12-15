@@ -20,7 +20,7 @@ use crate::{
         radio_group::RadioGroup,
         sync_dialog::{Comparison, SHOWN_DAY_ROWS, SyncDialog, WriteStatus},
     },
-    domain::{ComparedDay, DayComparison, Minutes, calendar},
+    domain::{ComparedDay, DayComparison, calendar},
 };
 
 const TITLE: &str = " Sync with Moco ";
@@ -35,7 +35,8 @@ const TABLE_ROWS: usize = 1 + SHOWN_DAY_ROWS;
 const CHROME_ROWS: usize = 2 + 2;
 /// The frames of the spinner, one per tick.
 const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
-/// The width of the Tijdje and Moco columns: enough for `10h00m`.
+/// The width of the Tijdje and Moco columns: enough for `10h00m`, and for
+/// `10:00` unless it has seconds.
 const TIME_WIDTH: usize = 6;
 /// The width of a padded Dutch date, e.g. `ma  9 nov`.
 const DAY_WIDTH: usize = 9;
@@ -136,12 +137,11 @@ fn header_line() -> Line<'static> {
 /// booked time, or the reason it is excluded.
 fn day_row(day: &ComparedDay) -> String {
     let date = calendar::format_dutch(day.date);
-    let time = |minutes: Minutes| format!("{:>TIME_WIDTH$}", minutes.format_duration());
     match &day.comparison {
         DayComparison::Differs { worked, booked } => format!(
-            "{date}{COLUMN_SEPARATOR}{}{COLUMN_SEPARATOR}{}",
-            time(*worked),
-            time(*booked)
+            "{date}{COLUMN_SEPARATOR}{:>TIME_WIDTH$}{COLUMN_SEPARATOR}{:>TIME_WIDTH$}",
+            worked.format_duration(),
+            booked.format_clock()
         ),
         DayComparison::Excluded { reason } => format!("{date}{COLUMN_SEPARATOR}{reason}"),
     }

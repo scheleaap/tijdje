@@ -198,10 +198,29 @@ fn results_list_each_difference_below_the_headers() {
         "{rows:#?}"
     );
     let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(monday.contains("ma  9 nov │  2h00m │  1h00m"), "{monday}");
+    assert!(monday.contains("ma  9 nov │  2h00m │   1:00"), "{monday}");
     assert!(row_index(&rows, "ma  9 nov │") > headers);
     assert!(!rows.join("\n").contains("di 10 nov │"));
     assert!(!rows.join("\n").contains(COMPARING));
+}
+
+#[test]
+fn booked_time_that_is_not_a_whole_minute_shows_its_seconds() {
+    // Given: Mon booked 1h59m59s for 2h worked
+    let (mut app, moco) = app_with_dialog();
+    let booked = vec![BookedActivity {
+        id: ActivityId(1),
+        date: date(2026, 11, 9),
+        seconds: Seconds(7199),
+    }];
+
+    // When
+    answer(&mut app, moco.last_request(), booked);
+
+    // Then
+    let rows = rows(&buffer(&mut app));
+    let monday = row_containing(&rows, "ma  9 nov │");
+    assert!(monday.contains("ma  9 nov │  2h00m │ 1:59:59"), "{monday}");
 }
 
 #[test]
@@ -292,7 +311,7 @@ fn the_comparison_uses_unsaved_changes() {
     // Then
     let rows = rows(&buffer(&mut app));
     let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(monday.contains("ma  9 nov │     0m │  1h00m"), "{monday}");
+    assert!(monday.contains("ma  9 nov │     0m │   1:00"), "{monday}");
 }
 
 #[test]
@@ -447,7 +466,7 @@ fn a_successful_retry_brings_synchronize_back() {
     // Then
     let text = screen(&mut app);
     assert!(!text.contains("Retry"), "{text}");
-    assert!(text.contains("ma  9 nov │  2h00m │  1h00m"), "{text}");
+    assert!(text.contains("ma  9 nov │  2h00m │   1:00"), "{text}");
     assert!(!synchronize_is_disabled(&mut app));
 }
 

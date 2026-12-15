@@ -1,4 +1,4 @@
-use tijdje::domain::{Minutes, TimeOfDay};
+use tijdje::domain::{Minutes, Seconds, TimeOfDay};
 
 #[test]
 fn durations_are_formatted_as_hours_and_two_digit_minutes() {
@@ -59,4 +59,17 @@ fn adding_minutes_to_a_time_stays_within_the_day() {
     assert_eq!(noon.checked_add(Minutes(-721)), None, "before 00:00");
     assert_eq!(noon.checked_add(Minutes(719)), time(23, 59));
     assert_eq!(noon.checked_add(Minutes(720)), None, "24:00");
+}
+
+#[test]
+fn seconds_format_as_hours_and_minutes_when_whole_minutes() {
+    assert_eq!(Seconds(3600).format_clock(), "1:00");
+    assert_eq!(Seconds(2400).format_clock(), "0:40");
+    assert_eq!(Seconds(36_000 + 300).format_clock(), "10:05");
+}
+
+#[test]
+fn seconds_format_with_seconds_when_not_whole_minutes() {
+    assert_eq!(Seconds(7199).format_clock(), "1:59:59");
+    assert_eq!(Seconds(29).format_clock(), "0:00:29");
 }

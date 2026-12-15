@@ -43,7 +43,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 19. As a consultant, I want the comparison to use Tijdje's in-memory timesheet, including unsaved changes, so that I sync what I see.
 20. As a consultant, I want only periods whose project is "Otto" (trimmed, ignoring case) to count, so that other projects are not booked on the Otto task.
 21. As a consultant, I want only my own Moco activities on the Otto project and task to count as booked time, so that other tasks and colleagues are ignored.
-22. As a consultant, I want worked time and booked time compared in whole minutes, so that seconds in Moco don't create false differences.
+22. As a consultant, I want worked time and booked time compared exactly, booked seconds against worked minutes × 60, with the Moco column as h:mm, or h:mm:ss when not a whole minute, so that Moco matches Tijdje to the second.
 23. As a consultant, I want Synchronize to be enabled once the comparison finds at least one sync difference, so that I can act on it.
 
 ### The list
@@ -87,7 +87,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 
 - **Sync range**: computed from the selected day and the chosen kind (day, week, month); yields the weekdays in it.
 - **Worked time on a project**: a day's worked time restricted to work periods whose project matches (trimmed, case-insensitive). The fixed project name "Otto" is a hard-coded constant for now, as are Moco project ID 949153338 and task ID 38277351; a later spec moves them into the timesheet YAML.
-- **Sync difference**: a day of the range whose worked time on the project, in whole minutes, differs from its booked time. Days with a consistency failure or an open period are reported as excluded, with the reason, and never synced.
+- **Sync difference**: a day of the range whose worked time on the project differs from its booked time, to the second. Days with a consistency failure or an open period are reported as excluded, with the reason, and never synced.
 - **Reconcile rule** (pure): given a day's target minutes and its existing Moco activities on the task, decide the writes:
   - target 0 → delete every activity;
   - no activities → create one with the target duration and no description;
