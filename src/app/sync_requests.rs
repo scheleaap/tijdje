@@ -3,8 +3,8 @@
 
 use super::{App, MISSING_MOCO_CREDENTIALS, Outcome, Overlay, SyncDialog};
 use crate::{
+    app::ports::{MocoError, RequestId},
     domain::BookedActivity,
-    moco::{MocoError, RequestId},
 };
 
 impl App {
@@ -55,7 +55,7 @@ impl App {
     /// Opens the Sync dialog, or says which credentials it needs if any is
     /// missing. Returns `Outcome::Continue`.
     pub(super) fn open_sync_dialog(&mut self) -> Outcome {
-        if self.moco_credentials.is_none() {
+        if self.moco.is_none() {
             self.notification.show(MISSING_MOCO_CREDENTIALS);
             return Outcome::Continue;
         }

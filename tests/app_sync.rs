@@ -9,10 +9,11 @@ use common::*;
 use jiff::civil::{Date, date};
 use ratatui::crossterm::event::KeyCode;
 use tijdje::{
-    app::App,
+    app::{
+        App, AppEvent, TickRate,
+        ports::{Moco, MocoError, RequestId},
+    },
     domain::{ActivityWrite, BookedActivity, SyncRange},
-    events::{AppEvent, TickRate},
-    moco::{Moco, MocoCredentials, MocoError, RequestId},
 };
 
 /// The requests made to a [`FakeMoco`], oldest first.
@@ -98,10 +99,6 @@ fn this_week() -> Vec<BookedActivity> {
 fn compared_app() -> (App, FakeMoco) {
     let moco = FakeMoco::default();
     let mut app = app_with(TIMESHEET_YAML, TODAY);
-    app.set_moco_credentials(MocoCredentials {
-        account: "example".to_owned(),
-        api_key: "secret".to_owned(),
-    });
     app.set_moco(Box::new(moco.clone()));
     press(&mut app, KeyCode::F(5));
     app.handle_event(AppEvent::BookedActivities {

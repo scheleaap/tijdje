@@ -12,8 +12,8 @@ use super::{
     radio_group::{RadioGroup, RadioOption},
 };
 use crate::{
+    app::ports::{MocoError, RequestId},
     domain::{BookedActivity, ComparedDay, SyncRange, SyncRangeKind, Timesheet, compare_with_moco},
-    moco::{MocoError, RequestId},
 };
 
 mod sync_run;

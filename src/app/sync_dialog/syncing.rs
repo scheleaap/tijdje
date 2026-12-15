@@ -3,8 +3,8 @@
 
 use super::{Comparison, SyncDialog, SyncOutcome, SyncRun, WriteStatus};
 use crate::{
+    app::ports::{MocoError, RequestId},
     domain::ActivityWrite,
-    moco::{MocoError, RequestId},
 };
 
 impl SyncDialog {

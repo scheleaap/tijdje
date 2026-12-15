@@ -5,11 +5,13 @@ mod check_flow;
 mod dialog;
 mod document;
 mod edits;
+mod event;
 mod field_clipboard;
 mod focus;
 mod help;
 mod keys;
 mod period_types;
+pub mod ports;
 mod radio_group;
 mod render;
 mod screen;
@@ -25,11 +27,13 @@ use ratatui::crossterm::event::KeyEvent;
 use check_flow::{CheckFlow, FlowOutcome, Storage};
 use dialog::{Dialog, FlowAction};
 use document::Document;
+pub use event::{AppEvent, TickRate};
 use field_clipboard::FieldClipboard;
 pub use focus::{Field, FieldFocus, Focus};
 use help::HelpWindow;
 use keys::GlobalKey;
 pub use period_types::NonWorkingType;
+use ports::{Moco, RequestId};
 use screen::{Notification, ScreenContext, ScreenOutcome};
 use sync_dialog::{SyncDialog, SyncOutcome};
 use tracking::TrackingScreen;
@@ -38,8 +42,6 @@ use crate::{
     clipboard::Clipboard,
     clock::Clock,
     domain::Timesheet,
-    events::{AppEvent, TickRate},
-    moco::{Moco, MocoCredentials, RequestId},
     store::{self, FileSystem, LoadError},
 };
 
@@ -70,9 +72,8 @@ pub struct App {
     /// Checking all days before saving or quitting, saving and quitting.
     flow: CheckFlow,
     clipboard: FieldClipboard,
-    /// How to reach Moco; without them, F5 says they're missing.
-    moco_credentials: Option<MocoCredentials>,
-    /// Where requests to Moco go; without it, they get no answer.
+    /// Where requests to Moco go; without it, F5 says the credentials to
+    /// reach Moco are missing.
     moco: Option<Box<dyn Moco>>,
     /// The ID of the latest request to Moco.
     last_request: RequestId,
@@ -112,7 +113,6 @@ impl App {
             doc: Document::new(timesheet),
             flow: CheckFlow::new(storage),
             clipboard: FieldClipboard::new(),
-            moco_credentials: None,
             moco: None,
             last_request: RequestId::default(),
             clock,
@@ -151,13 +151,8 @@ impl App {
         self.clipboard.set(clipboard);
     }
 
-    /// Uses `credentials` to reach Moco; without them, F5 only says they're
-    /// missing.
-    pub fn set_moco_credentials(&mut self, credentials: MocoCredentials) {
-        self.moco_credentials = Some(credentials);
-    }
-
-    /// Sends requests to Moco to `moco`.
+    /// Sends requests to Moco to `moco`; without it, F5 only says that the
+    /// credentials to reach Moco are missing.
     pub fn set_moco(&mut self, moco: Box<dyn Moco>) {
         self.moco = Some(moco);
     }

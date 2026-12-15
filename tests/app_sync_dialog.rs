@@ -7,17 +7,29 @@ use ratatui::{
     crossterm::event::KeyCode,
     style::{Color, Modifier},
 };
-use tijdje::{app::App, moco::MocoCredentials};
+use tijdje::{
+    app::{
+        App,
+        ports::{Moco, RequestId},
+    },
+    domain::{ActivityWrite, SyncRange},
+};
 
 const TITLE: &str = "Sync with Moco";
 
-/// The sample on Friday 13 Nov, with Moco credentials.
+/// A `Moco` that never answers.
+struct SilentMoco;
+
+impl Moco for SilentMoco {
+    fn fetch_booked_activities(&mut self, _request: RequestId, _range: SyncRange) {}
+
+    fn write_day(&mut self, _request: RequestId, _writes: Vec<ActivityWrite>) {}
+}
+
+/// The sample on Friday 13 Nov, with a `Moco`, as with Moco credentials.
 fn app() -> App {
     let mut app = app_with(SAMPLE, date(2026, 11, 13));
-    app.set_moco_credentials(MocoCredentials {
-        account: "example".to_owned(),
-        api_key: "secret".to_owned(),
-    });
+    app.set_moco(Box::new(SilentMoco));
     app
 }
 

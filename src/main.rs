@@ -1,11 +1,11 @@
 use std::{env, path::PathBuf, process::ExitCode};
 
 use tijdje::{
-    app::{App, Outcome},
+    app::{App, AppEvent, Outcome},
     cli::{self, Invocation},
     clipboard::SystemClipboard,
     clock::SystemClock,
-    events::{self, EventQueue},
+    events::{self, EventQueue, Received},
     moco::{
         MocoCredentials,
         http::{HttpMoco, MocoClient},
@@ -71,7 +71,6 @@ fn main() -> ExitCode {
             MocoClient::new(&credentials),
             queue.sender(),
         )));
-        app.set_moco_credentials(credentials);
     }
     let mut terminal = match terminal::init() {
         Ok(terminal) => terminal,
@@ -80,13 +79,17 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    events::spawn_terminal_reader(queue.sender());
+    events::spawn_terminal_reader(queue.sender(), AppEvent::from_terminal);
     let result = (|| -> std::io::Result<()> {
         loop {
             wide_symbols::draw(&mut terminal, &mut std::io::stdout(), |frame| {
                 app.render(frame);
             })?;
-            if app.handle_event(queue.next(app.tick_rate())?) == Outcome::Quit {
+            let event = match queue.next(app.tick_rate().interval())? {
+                Received::Event(event) => event,
+                Received::Tick => AppEvent::Tick,
+            };
+            if app.handle_event(event) == Outcome::Quit {
                 return Ok(());
             }
         }

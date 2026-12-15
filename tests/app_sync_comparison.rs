@@ -13,10 +13,11 @@ use ratatui::{
     style::{Color, Modifier},
 };
 use tijdje::{
-    app::App,
+    app::{
+        App, AppEvent, TickRate,
+        ports::{Moco, MocoError, RequestId},
+    },
     domain::{ActivityWrite, BookedActivity, SyncRange, SyncRangeKind},
-    events::{AppEvent, TickRate},
-    moco::{Moco, MocoCredentials, MocoError, RequestId},
 };
 
 const COMPARING: &str = "Comparing with Moco…";
@@ -69,10 +70,6 @@ const TIMESHEET_YAML: &str = r#"days:
 /// The app on [`TIMESHEET_YAML`] with Moco credentials and `moco`.
 fn app(moco: &FakeMoco) -> App {
     let mut app = app_with(TIMESHEET_YAML, TODAY);
-    app.set_moco_credentials(MocoCredentials {
-        account: "example".to_owned(),
-        api_key: "secret".to_owned(),
-    });
     app.set_moco(Box::new(moco.clone()));
     app
 }

@@ -1,6 +1,7 @@
-//! The one event queue the main loop takes everything from (ADR-0004): key
-//! events from a reader thread, clock ticks and, from other threads, results
-//! of background work.
+//! The one event queue the main loop takes everything from (ADR-0004): events
+//! from a terminal reader thread and from other threads, with clock ticks in
+//! between. It is generic over the event type and knows nothing about what
+//! the events mean.
 
 use std::{
     io,
@@ -9,62 +10,32 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ratatui::crossterm::event::{self, Event, KeyEvent, KeyEventKind};
+use ratatui::crossterm::event::{self, Event};
 
-use crate::{
-    domain::BookedActivity,
-    moco::{MocoError, RequestId},
-};
-
-/// An event for the App, taken from the event queue.
+/// What the queue hands out next: an event that was sent, or a clock tick.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AppEvent {
-    /// A key press.
-    Key(KeyEvent),
-    /// A change of the terminal size; the next frame fills the new size.
-    Resize,
-    /// A clock tick, so the App notices a new day and animates spinners.
+pub enum Received<E> {
+    /// An event that a thread sent.
+    Event(E),
+    /// A tick interval has passed since the last tick.
     Tick,
-    /// The result of [`crate::moco::Moco::fetch_booked_activities`] for
-    /// `request`: the booked activities, or why fetching them failed.
-    BookedActivities {
-        request: RequestId,
-        activities: Result<Vec<BookedActivity>, MocoError>,
-    },
-    /// The outcome of [`crate::moco::Moco::write_day`] for `request`: done,
-    /// or the error that stopped it.
-    DayWritten {
-        request: RequestId,
-        result: Result<(), MocoError>,
-    },
 }
 
-/// How often the queue ticks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TickRate {
-    /// Often enough to notice a new day.
-    Slow,
-    /// Often enough to animate a spinner, while background work runs.
-    Fast,
-}
+/// The queue's input end, for threads that send events of type `E`.
+#[derive(Debug)]
+pub struct EventSender<E>(Sender<io::Result<E>>);
 
-impl TickRate {
-    fn interval(self) -> Duration {
-        match self {
-            Self::Slow => Duration::from_secs(60),
-            Self::Fast => Duration::from_millis(100),
-        }
+// Derived `Clone` would needlessly require `E: Clone`.
+impl<E> Clone for EventSender<E> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
     }
 }
 
-/// The queue's input end, for threads that send events.
-#[derive(Debug, Clone)]
-pub struct EventSender(Sender<io::Result<AppEvent>>);
-
-impl EventSender {
+impl<E> EventSender<E> {
     /// Queues `event`. Returns `false` if the queue is gone, so the sending
     /// thread can stop.
-    pub fn send(&self, event: AppEvent) -> bool {
+    pub fn send(&self, event: E) -> bool {
         self.0.send(Ok(event)).is_ok()
     }
 
@@ -77,19 +48,19 @@ impl EventSender {
 
 /// The queue the main loop takes its events from, with ticks in between.
 #[derive(Debug)]
-pub struct EventQueue {
-    sender: EventSender,
-    receiver: Receiver<io::Result<AppEvent>>,
+pub struct EventQueue<E> {
+    sender: EventSender<E>,
+    receiver: Receiver<io::Result<E>>,
     last_tick: Instant,
 }
 
-impl Default for EventQueue {
+impl<E> Default for EventQueue<E> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl EventQueue {
+impl<E> EventQueue<E> {
     /// Creates an empty queue; its first tick is due one interval from now.
     pub fn new() -> Self {
         let (sender, receiver) = mpsc::channel();
@@ -101,56 +72,57 @@ impl EventQueue {
     }
 
     /// Returns a sender for other threads to queue events with.
-    pub fn sender(&self) -> EventSender {
+    pub fn sender(&self) -> EventSender<E> {
         self.sender.clone()
     }
 
-    /// Waits for the next event, or returns [`AppEvent::Tick`] once an
-    /// interval of `rate` has passed since the last tick, also while other
+    /// Waits for the next event, or returns [`Received::Tick`] once
+    /// `tick_interval` has passed since the last tick, also while other
     /// events keep coming.
     ///
     /// # Errors
     ///
     /// Returns the error that stopped the terminal reader.
-    pub fn next(&mut self, rate: TickRate) -> io::Result<AppEvent> {
-        let deadline = self.last_tick + rate.interval();
+    pub fn next(&mut self, tick_interval: Duration) -> io::Result<Received<E>> {
+        let deadline = self.last_tick + tick_interval;
         // The queue holds a sender itself, so only the timeout can end the wait.
         self.receiver
             .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-            .unwrap_or_else(|_| {
-                self.last_tick = Instant::now();
-                Ok(AppEvent::Tick)
-            })
+            .map_or_else(
+                |_| {
+                    self.last_tick = Instant::now();
+                    Ok(Received::Tick)
+                },
+                |event| event.map(Received::Event),
+            )
     }
 }
 
-/// Starts a thread that reads the terminal and queues key presses and size
-/// changes. It stops after a read error, which it queues, or when the queue is
-/// gone.
+/// Starts a thread that reads the terminal and queues what `convert` makes
+/// of each terminal event; `None` queues nothing. It stops after a read
+/// error, which it queues, or when the queue is gone.
 ///
 /// The thread is never joined: it may be blocked waiting for input when the
 /// app quits, and ends with the process.
-pub fn spawn_terminal_reader(sender: EventSender) {
-    thread::spawn(move || while forward(event::read(), &sender) {});
+pub fn spawn_terminal_reader<E: Send + 'static>(
+    sender: EventSender<E>,
+    convert: fn(Event) -> Option<E>,
+) {
+    thread::spawn(move || while forward(event::read(), &sender, convert) {});
 }
 
-/// Queues what the App needs from a terminal read. Returns whether to keep
+/// Queues what `convert` makes of a terminal read. Returns whether to keep
 /// reading.
-fn forward(read: io::Result<Event>, sender: &EventSender) -> bool {
+fn forward<E>(
+    read: io::Result<Event>,
+    sender: &EventSender<E>,
+    convert: fn(Event) -> Option<E>,
+) -> bool {
     match read {
-        Ok(event) => app_event(event).is_none_or(|event| sender.send(event)),
+        Ok(event) => convert(event).is_none_or(|event| sender.send(event)),
         Err(error) => {
             sender.fail(error);
             false
         }
-    }
-}
-
-/// Returns the App's event for a terminal event, if it needs one.
-fn app_event(event: Event) -> Option<AppEvent> {
-    match event {
-        Event::Key(key) if key.kind == KeyEventKind::Press => Some(AppEvent::Key(key)),
-        Event::Resize(..) => Some(AppEvent::Resize),
-        _ => None,
     }
 }

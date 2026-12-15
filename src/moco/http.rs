@@ -1,4 +1,4 @@
-//! The production [`super::Moco`]: Moco's HTTP API, reached with a blocking
+//! The production [`Moco`]: Moco's HTTP API, reached with a blocking
 //! client.
 
 use std::{collections::BTreeMap, iter, thread, time::Duration};
@@ -7,10 +7,14 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use ureq::{Body, RequestBuilder, http::Response, typestate::WithoutBody};
 
-use super::{MOCO_PROJECT_ID, MOCO_TASK_ID, Moco, MocoCredentials, MocoError, RequestId};
+use super::{MOCO_PROJECT_ID, MOCO_TASK_ID, MocoCredentials};
 use crate::{
+    app::{
+        AppEvent,
+        ports::{Moco, MocoError, RequestId},
+    },
     domain::{ActivityWrite, BookedActivity, SyncRange},
-    events::{AppEvent, EventSender},
+    events::EventSender,
 };
 
 /// A blocking client for one user's Moco account.
@@ -71,13 +75,13 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Debug)]
 pub struct HttpMoco {
     client: MocoClient,
-    sender: EventSender,
+    sender: EventSender<AppEvent>,
 }
 
 impl HttpMoco {
     /// Creates a Moco that sends requests with `client` and results to
     /// `sender`.
-    pub fn new(client: MocoClient, sender: EventSender) -> Self {
+    pub fn new(client: MocoClient, sender: EventSender<AppEvent>) -> Self {
         Self { client, sender }
     }
 }
@@ -91,7 +95,7 @@ impl Moco for HttpMoco {
             sender.send(AppEvent::BookedActivities {
                 request,
                 activities,
-            })
+            });
         });
     }
 
@@ -100,7 +104,7 @@ impl Moco for HttpMoco {
         thread::spawn(move || {
             let result = client.write_day(&writes);
             // Without a queue, the app has quit and nobody waits for it.
-            sender.send(AppEvent::DayWritten { request, result })
+            sender.send(AppEvent::DayWritten { request, result });
         });
     }
 }

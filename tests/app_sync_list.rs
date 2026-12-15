@@ -7,10 +7,11 @@ use common::*;
 use jiff::civil::{Date, date};
 use ratatui::{buffer::Buffer, crossterm::event::KeyCode, style::Color};
 use tijdje::{
-    app::App,
+    app::{
+        App, AppEvent,
+        ports::{Moco, RequestId},
+    },
     domain::{ActivityWrite, BookedActivity, SyncRange},
-    events::AppEvent,
-    moco::{Moco, MocoCredentials, RequestId},
 };
 
 /// Wed 11 Nov 2026, today and the selected day.
@@ -40,10 +41,6 @@ impl Moco for FakeMoco {
 fn app_with_dialog() -> (App, FakeMoco) {
     let moco = FakeMoco::default();
     let mut app = app_with("days: {}\n", TODAY);
-    app.set_moco_credentials(MocoCredentials {
-        account: "example".to_owned(),
-        api_key: "secret".to_owned(),
-    });
     app.set_moco(Box::new(moco.clone()));
     press(&mut app, KeyCode::F(5));
     (app, moco)

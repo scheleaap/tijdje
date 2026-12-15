@@ -2,8 +2,8 @@
 //! at a time, so stopping after the current day is well-defined.
 
 use crate::{
+    app::ports::{MocoError, RequestId},
     domain::{ActivityWrite, BookedActivity, ComparedDay, DayComparison, reconcile},
-    moco::{MocoError, RequestId},
 };
 
 /// Where the write of a sync difference stands.

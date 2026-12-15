@@ -11,10 +11,14 @@ use httpmock::{
 use jiff::civil::date;
 use serde::Serialize;
 use tijdje::{
+    app::{
+        AppEvent,
+        ports::{Moco, RequestId},
+    },
     domain::{ActivityWrite, BookedActivity, SyncRange},
-    events::{AppEvent, EventQueue, TickRate},
+    events::{EventQueue, Received},
     moco::{
-        MOCO_PROJECT_ID, MOCO_TASK_ID, Moco, RequestId,
+        MOCO_PROJECT_ID, MOCO_TASK_ID,
         http::{HttpMoco, MocoClient},
     },
 };
@@ -223,9 +227,12 @@ fn a_fetch_through_the_port_posts_its_result_to_the_event_queue() {
     );
 
     // Then
-    let event = iter::repeat_with(|| queue.next(TickRate::Fast).unwrap())
+    let event = iter::repeat_with(|| queue.next(Duration::from_millis(100)).unwrap())
         .take(50)
-        .find(|event| *event != AppEvent::Tick);
+        .find_map(|received| match received {
+            Received::Event(event) => Some(event),
+            Received::Tick => None,
+        });
     assert_eq!(
         event,
         Some(AppEvent::BookedActivities {
@@ -577,9 +584,12 @@ fn a_day_written_through_the_port_posts_its_result_to_the_event_queue() {
     moco.write_day(request, vec![ActivityWrite::Delete { id: 42 }]);
 
     // Then
-    let event = iter::repeat_with(|| queue.next(TickRate::Fast).unwrap())
+    let event = iter::repeat_with(|| queue.next(Duration::from_millis(100)).unwrap())
         .take(50)
-        .find(|event| *event != AppEvent::Tick);
+        .find_map(|received| match received {
+            Received::Event(event) => Some(event),
+            Received::Tick => None,
+        });
     delete.assert();
     assert_eq!(
         event,
