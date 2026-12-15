@@ -33,14 +33,12 @@ pub use focus::{Field, FieldFocus, Focus};
 use help::HelpWindow;
 use keys::GlobalKey;
 pub use period_types::NonWorkingType;
-use ports::{Moco, RequestId};
+use ports::{Clipboard, Clock, Moco, RequestId};
 use screen::{Notification, ScreenContext, ScreenOutcome};
 use sync_dialog::{SyncDialog, SyncOutcome};
 use tracking::TrackingScreen;
 
 use crate::{
-    clipboard::Clipboard,
-    clock::Clock,
     domain::Timesheet,
     store::{self, FileSystem, LoadError},
 };

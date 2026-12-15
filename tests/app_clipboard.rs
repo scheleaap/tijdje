@@ -142,7 +142,7 @@ fn a_paste_can_be_undone() {
 #[test]
 fn without_a_clipboard_a_message_says_so() {
     let mut app = monday_with(&FakeClipboard::default());
-    app.set_clipboard(Box::new(tijdje::clipboard::NoClipboard));
+    app.set_clipboard(Box::new(tijdje::app::ports::NoClipboard));
     ctrl(&mut app, 'v');
     assert!(screen(&mut app).contains("The clipboard is not available"));
 }
@@ -151,7 +151,7 @@ fn without_a_clipboard_a_message_says_so() {
 fn copying_without_a_clipboard_says_so() {
     // Given
     let mut app = monday_with(&FakeClipboard::default());
-    app.set_clipboard(Box::new(tijdje::clipboard::NoClipboard));
+    app.set_clipboard(Box::new(tijdje::app::ports::NoClipboard));
 
     // When
     ctrl(&mut app, 'c');

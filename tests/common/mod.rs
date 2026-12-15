@@ -258,7 +258,7 @@ impl FakeClock {
     }
 }
 
-impl tijdje::clock::Clock for FakeClock {
+impl tijdje::app::ports::Clock for FakeClock {
     fn today(&self) -> Date {
         self.0.get()
     }
@@ -466,7 +466,7 @@ impl FakeClipboard {
     }
 }
 
-impl tijdje::clipboard::Clipboard for FakeClipboard {
+impl tijdje::app::ports::Clipboard for FakeClipboard {
     fn get_text(&mut self) -> Option<String> {
         self.text()
     }

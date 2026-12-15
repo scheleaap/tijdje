@@ -1,11 +1,8 @@
-//! The clock that says which day is today, injected so tests can use a fake one.
+//! The system clock, the production [`Clock`].
 
 use jiff::civil::Date;
 
-pub trait Clock {
-    /// Today's date.
-    fn today(&self) -> Date;
-}
+use crate::app::ports::Clock;
 
 /// The system clock, in the system time zone.
 pub struct SystemClock;
