@@ -18,7 +18,7 @@ The description should start with a capital: `feat: Add the free period type`.
 
 Run `mise run lint` to run linting checks.
 
-The file length check (at most 400 lines per file in `src/`) is a signal to refactor, not a target. When a file comes near the limit, split it by responsibility into deeper modules. Don't trim or shuffle lines to get just under 400.
+The file length check (at most 400 lines per file in `src/`) is a signal to refactor, not a target. When a file comes near the limit, refactor it, for example by splitting it by responsibility into deeper modules. Don't trim or shuffle lines to get just under 400.
 
 <!-- In the future, replace with:
 Run `mise run lint` before squash merging.
