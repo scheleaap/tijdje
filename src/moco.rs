@@ -32,11 +32,24 @@ impl RequestId {
     }
 }
 
+/// Why a request to Moco failed, as a message for the user, e.g. that the
+/// API key is invalid or the rate limit is reached. Adapters map their
+/// transport's failures into it; the app shows the message as is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MocoError(pub String);
+
+impl std::fmt::Display for MocoError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
 /// Talks to Moco. Each request returns immediately; its result arrives
 /// later as an [`crate::events::AppEvent`] tagged with the request's ID.
 pub trait Moco {
     /// Requests the user's activities on [`MOCO_PROJECT_ID`]'s task
     /// [`MOCO_TASK_ID`] from the first to the last day of `range`; they
-    /// arrive as [`crate::events::AppEvent::BookedActivities`].
+    /// arrive as [`crate::events::AppEvent::BookedActivities`], or a
+    /// [`MocoError`] if the request fails.
     fn fetch_booked_activities(&mut self, request: RequestId, range: SyncRange);
 }

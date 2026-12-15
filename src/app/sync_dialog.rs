@@ -1,6 +1,7 @@
 //! The "Sync with Moco" dialog: the sync range as a radio group, a table of
-//! sync differences, and the buttons Synchronize and Cancel. It has no input
-//! fields, so hotkeys work without Alt.
+//! sync differences, and the buttons Synchronize (Retry after a failed
+//! comparison) and Cancel. It has no input fields, so hotkeys work without
+//! Alt.
 
 use jiff::civil::Date;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -12,22 +13,20 @@ use super::{
 };
 use crate::{
     domain::{BookedActivity, ComparedDay, SyncRange, SyncRangeKind, Timesheet, compare_with_moco},
-    moco::RequestId,
+    moco::{MocoError, RequestId},
 };
 
 /// A button of the dialog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum SyncButton {
     Synchronize,
+    /// Takes Synchronize's place after a failed comparison.
+    Retry,
     Cancel,
 }
 
-/// The buttons in screen order, with their labels; Synchronize is the
-/// default.
-const BUTTONS: [(&str, SyncButton); 2] = [
-    ("Synchronize", SyncButton::Synchronize),
-    ("Cancel", SyncButton::Cancel),
-];
+/// A button as the dialog shows it: its label, its hotkey and the button.
+type ButtonSlot = (&'static str, char, SyncButton);
 
 /// The dialog's element with focus. The table is never focused while it has
 /// no rows.
@@ -46,7 +45,8 @@ pub(super) const SHOWN_DAY_ROWS: usize = 5;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum SyncOutcome {
     Open,
-    /// The sync range changed: a new comparison must start.
+    /// A new comparison must start: the sync range changed, or Retry was
+    /// pressed.
     Compare,
     Close,
     /// The dialog closes without syncing, and the day list selects this day.
@@ -65,6 +65,8 @@ pub(super) enum Comparison {
     },
     /// The days that need attention: sync differences and excluded days.
     Compared(Vec<ComparedDay>),
+    /// Moco could not be asked, for the reason given.
+    Failed(String),
 }
 
 /// The dialog's state: the chosen sync range, the comparison, the selected
@@ -131,7 +133,7 @@ impl SyncDialog {
     pub fn comparing(&self) -> Option<(RequestId, SyncRange)> {
         match self.comparison {
             Comparison::Comparing { request, range, .. } => Some((request, range)),
-            Comparison::Compared(_) => None,
+            Comparison::Compared(_) | Comparison::Failed(_) => None,
         }
     }
 
@@ -147,12 +149,13 @@ impl SyncDialog {
         }
     }
 
-    /// Compares `timesheet` with the `activities` Moco booked, if they answer
-    /// the current `request`; otherwise ignores them.
+    /// Compares `timesheet` with the `activities` Moco booked, or shows why
+    /// fetching them failed, if they answer the current `request`; otherwise
+    /// ignores them.
     pub fn show_booked(
         &mut self,
         request: RequestId,
-        activities: &[BookedActivity],
+        activities: Result<&[BookedActivity], &MocoError>,
         timesheet: &Timesheet,
         today: Date,
     ) {
@@ -163,8 +166,12 @@ impl SyncDialog {
         } = self.comparison
             && current == request
         {
-            self.comparison =
-                Comparison::Compared(compare_with_moco(timesheet, range, activities, today));
+            self.comparison = match activities {
+                Ok(activities) => {
+                    Comparison::Compared(compare_with_moco(timesheet, range, activities, today))
+                }
+                Err(error) => Comparison::Failed(error.to_string()),
+            };
         }
     }
 
@@ -190,9 +197,9 @@ impl SyncDialog {
     /// Returns the buttons in screen order, each with its label and how it
     /// shows.
     pub fn buttons(&self) -> Vec<(&'static str, ButtonState)> {
-        BUTTONS
-            .iter()
-            .map(|&(label, button)| {
+        self.slots()
+            .into_iter()
+            .map(|(label, _, button)| {
                 let state = if !self.is_enabled(button) {
                     ButtonState::Disabled
                 } else if self.focus == SyncFocus::Button(button) {
@@ -222,7 +229,7 @@ impl SyncDialog {
             (KeyCode::Down, SyncFocus::Table) => self.select_row(1),
             (KeyCode::Left, SyncFocus::Button(button)) => self.select_button(button, -1),
             (KeyCode::Right, SyncFocus::Button(button)) => self.select_button(button, 1),
-            (KeyCode::Enter, SyncFocus::Range) => self.press(SyncButton::Synchronize),
+            (KeyCode::Enter, SyncFocus::Range) => self.press(self.slots()[0].2),
             (KeyCode::Enter, SyncFocus::Table) => self.go_to_selected_day(),
             (KeyCode::Enter, SyncFocus::Button(button)) => self.press(button),
             (KeyCode::Char(c), _) => self.use_hotkey(c),
@@ -248,16 +255,16 @@ impl SyncDialog {
     }
 
     /// Chooses the range whose hotkey is `letter`, or else presses the
-    /// enabled button whose label starts with it.
+    /// enabled button with that hotkey.
     fn use_hotkey(&mut self, letter: char) -> SyncOutcome {
         let before = self.range.chosen;
         if self.range.use_hotkey(letter) {
             return self.outcome_of_range_change(before);
         }
-        BUTTONS
-            .iter()
-            .find(|(label, _)| label.starts_with(letter.to_ascii_uppercase()))
-            .map_or(SyncOutcome::Open, |&(_, button)| self.press(button))
+        self.slots()
+            .into_iter()
+            .find(|&(_, hotkey, _)| hotkey == letter.to_ascii_lowercase())
+            .map_or(SyncOutcome::Open, |(_, _, button)| self.press(button))
     }
 
     /// Moves focus `steps` places through the radio group, the table if it
@@ -321,27 +328,43 @@ impl SyncDialog {
         }
     }
 
-    /// Returns the days the table has a row for: none while comparing.
+    /// Returns the days the table has a row for: none while comparing or
+    /// after a failed comparison.
     fn day_rows(&self) -> impl Iterator<Item = &ComparedDay> {
         match &self.comparison {
             Comparison::Compared(days) => days.iter(),
-            Comparison::Comparing { .. } => [].iter(),
+            Comparison::Comparing { .. } | Comparison::Failed(_) => [].iter(),
         }
     }
 
+    /// Returns the buttons in screen order: the default button, Synchronize
+    /// or, after a failed comparison, Retry in its place with the same
+    /// hotkey; then Cancel.
+    fn slots(&self) -> [ButtonSlot; 2] {
+        let default = if matches!(self.comparison, Comparison::Failed(_)) {
+            ("Retry", 's', SyncButton::Retry)
+        } else {
+            ("Synchronize", 's', SyncButton::Synchronize)
+        };
+        [default, ("Cancel", 'c', SyncButton::Cancel)]
+    }
+
     /// Whether `button` can act. Synchronize can only once a comparison
-    /// with Moco found sync differences.
+    /// with Moco found sync differences, Retry only after it failed.
     fn is_enabled(&self, button: SyncButton) -> bool {
-        button != SyncButton::Synchronize
-            || matches!(&self.comparison, Comparison::Compared(days)
-                if days.iter().any(ComparedDay::is_sync_difference))
+        match button {
+            SyncButton::Synchronize => matches!(&self.comparison, Comparison::Compared(days)
+                if days.iter().any(ComparedDay::is_sync_difference)),
+            SyncButton::Retry => matches!(self.comparison, Comparison::Failed(_)),
+            SyncButton::Cancel => true,
+        }
     }
 
     /// Returns the enabled buttons in screen order.
     fn enabled_buttons(&self) -> impl Iterator<Item = SyncButton> {
-        BUTTONS
+        self.slots()
             .into_iter()
-            .map(|(_, button)| button)
+            .map(|(_, _, button)| button)
             .filter(|&button| self.is_enabled(button))
     }
 
@@ -350,6 +373,7 @@ impl SyncDialog {
         match button {
             _ if !self.is_enabled(button) => SyncOutcome::Open,
             SyncButton::Synchronize => SyncOutcome::Open,
+            SyncButton::Retry => SyncOutcome::Compare,
             SyncButton::Cancel => SyncOutcome::Close,
         }
     }

@@ -10,7 +10,10 @@ use ratatui::{
 
 use super::{
     dialogs::{button_row, centered, render_dialog_frame},
-    style::{CHOSEN_RADIO, DIALOG, DIALOG_TITLE, RADIO, SELECTED, SHADOW_OFFSET, fit, to_u16},
+    style::{
+        CHOSEN_RADIO, DIALOG, DIALOG_TITLE, HIGHLIGHTED, RADIO, SELECTED, SHADOW_OFFSET, fit,
+        to_u16,
+    },
 };
 use crate::{
     app::{
@@ -56,15 +59,16 @@ pub(in crate::app) fn render_sync_dialog(frame: &mut Frame, dialog: &SyncDialog)
 }
 
 /// Returns the table's lines for `dialog`, `width` cells wide: a spinner
-/// while comparing, "No differences" without days to show, or else the
-/// column headers and the day rows in view, the focused one in the
-/// selection colors.
+/// while comparing, the error, highlighted, if it failed, "No differences"
+/// without days to show, or else the column headers and the day rows in
+/// view, the focused one in the selection colors.
 fn table_lines(dialog: &SyncDialog, width: usize) -> Vec<Line<'static>> {
     match &dialog.comparison {
         Comparison::Comparing { ticks, .. } => vec![Line::raw(format!(
             "{} Comparing with Moco…",
             SPINNER[ticks % SPINNER.len()]
         ))],
+        Comparison::Failed(message) => vec![Line::styled(fit(message, width), HIGHLIGHTED)],
         Comparison::Compared(days) if days.is_empty() => vec![Line::raw("No differences")],
         Comparison::Compared(_) => std::iter::once(header_line())
             .chain(dialog.shown_day_rows().map(|(i, day)| {

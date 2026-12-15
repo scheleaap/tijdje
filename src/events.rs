@@ -11,7 +11,10 @@ use std::{
 
 use ratatui::crossterm::event::{self, Event, KeyEvent, KeyEventKind};
 
-use crate::{domain::BookedActivity, moco::RequestId};
+use crate::{
+    domain::BookedActivity,
+    moco::{MocoError, RequestId},
+};
 
 /// An event for the App, taken from the event queue.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,10 +25,11 @@ pub enum AppEvent {
     Resize,
     /// A clock tick, so the App notices a new day and animates spinners.
     Tick,
-    /// The result of [`crate::moco::Moco::fetch_booked_activities`] for `request`.
+    /// The result of [`crate::moco::Moco::fetch_booked_activities`] for
+    /// `request`: the booked activities, or why fetching them failed.
     BookedActivities {
         request: RequestId,
-        activities: Vec<BookedActivity>,
+        activities: Result<Vec<BookedActivity>, MocoError>,
     },
 }
 

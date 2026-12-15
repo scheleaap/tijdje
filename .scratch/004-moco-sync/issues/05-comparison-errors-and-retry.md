@@ -4,10 +4,10 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A failed fetch result shows one error row with its message, without headers
-- [ ] Retry replaces Synchronize at the same position, is the default button and has hotkey s
-- [ ] Retry restarts the comparison for the current range (spinner again); on success, Synchronize returns
-- [ ] A range change after an error also restarts the comparison
-- [ ] App tests with a fake `Moco` returning errors
+- [x] A failed fetch result shows one error row with its message, without headers
+- [x] Retry replaces Synchronize at the same position, is the default button and has hotkey s
+- [x] Retry restarts the comparison for the current range (spinner again); on success, Synchronize returns
+- [x] A range change after an error also restarts the comparison
+- [x] App tests with a fake `Moco` returning errors

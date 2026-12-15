@@ -60,7 +60,7 @@ fn answer_with_booked(app: &mut App, moco: &FakeMoco, days: &[Date]) {
         .collect();
     app.handle_event(AppEvent::BookedActivities {
         request: moco.last_request(),
-        activities,
+        activities: Ok(activities),
     });
 }
 
