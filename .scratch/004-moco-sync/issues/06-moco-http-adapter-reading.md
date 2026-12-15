@@ -4,12 +4,12 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Base URL `https://{TIJDJE_MOCO_ACCOUNT}.mocoapp.com/api/v1`, header `Authorization: Token token={TIJDJE_MOCO_API_KEY}`
-- [ ] The user ID comes from `GET /session`
-- [ ] `GET /activities` with `from`, `to`, `user_id`, `project_id` and `task_id`, following pagination until no `rel="next"` link remains
-- [ ] Activities are mapped to (ID, date, duration)
-- [ ] Errors are mapped to messages: 401/403 (API key), 429 (rate limit), network error or timeout, other statuses
-- [ ] The adapter is wired into the app from the environment variables
-- [ ] Tests against `httpmock` (dev-dependency only), with fixtures based on the examples in Moco's OpenAPI spec
+- [x] Base URL `https://{TIJDJE_MOCO_ACCOUNT}.mocoapp.com/api/v1`, header `Authorization: Token token={TIJDJE_MOCO_API_KEY}`
+- [x] The user ID comes from `GET /session`
+- [x] `GET /activities` with `from`, `to`, `user_id`, `project_id` and `task_id`, following pagination until no `rel="next"` link remains
+- [x] Activities are mapped to (ID, date, duration)
+- [x] Errors are mapped to messages: 401/403 (API key), 429 (rate limit), network error or timeout, other statuses
+- [x] The adapter is wired into the app from the environment variables
+- [x] Tests against `httpmock` (dev-dependency only), with fixtures based on the examples in Moco's OpenAPI spec
