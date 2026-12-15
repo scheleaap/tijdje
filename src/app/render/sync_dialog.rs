@@ -18,7 +18,7 @@ use super::{
 use crate::{
     app::{
         radio_group::RadioGroup,
-        sync_dialog::{Comparison, SHOWN_DAY_ROWS, SyncDialog},
+        sync_dialog::{Comparison, SHOWN_DAY_ROWS, SyncDialog, WriteStatus},
     },
     domain::{ComparedDay, DayComparison, Minutes, calendar},
 };
@@ -61,7 +61,8 @@ pub(in crate::app) fn render_sync_dialog(frame: &mut Frame, dialog: &SyncDialog)
 /// Returns the table's lines for `dialog`, `width` cells wide: a spinner
 /// while comparing, the error, highlighted, if it failed, "No differences"
 /// without days to show, or else the column headers and the day rows in
-/// view, the focused one in the selection colors.
+/// view, the focused one in the selection colors, each with its write
+/// status once the sync started.
 fn table_lines(dialog: &SyncDialog, width: usize) -> Vec<Line<'static>> {
     match &dialog.comparison {
         Comparison::Comparing { ticks, .. } => vec![Line::raw(format!(
@@ -77,9 +78,23 @@ fn table_lines(dialog: &SyncDialog, width: usize) -> Vec<Line<'static>> {
                 } else {
                     DIALOG
                 };
-                Line::styled(fit(&day_row(day), width), style)
+                let row = format!("{}{}", day_row(day), status_suffix(dialog, i));
+                Line::styled(fit(&row, width), style)
             }))
             .collect(),
+    }
+}
+
+/// Returns what follows the row of the compared day at `index` during the
+/// sync: a spinner while it is written, then ✓, or ✗ with Moco's message.
+fn status_suffix(dialog: &SyncDialog, index: usize) -> String {
+    match dialog.write_status(index) {
+        Some(WriteStatus::Writing(_)) => {
+            format!(" {}", SPINNER[dialog.sync_ticks() % SPINNER.len()])
+        }
+        Some(WriteStatus::Written) => " ✓".to_owned(),
+        Some(WriteStatus::Failed(error)) => format!(" ✗ {error}"),
+        Some(WriteStatus::Pending(_)) | None => String::new(),
     }
 }
 

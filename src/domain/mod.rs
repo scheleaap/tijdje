@@ -10,8 +10,8 @@ mod timesheet;
 
 pub use consistency::{ConsistencyProblem, InconsistentDay};
 pub use moco_sync::{
-    BookedActivity, ComparedDay, DayComparison, SYNCED_PROJECT, SyncRange, SyncRangeKind,
-    compare_with_moco,
+    ActivityWrite, BookedActivity, ComparedDay, DayComparison, SYNCED_PROJECT, SyncRange,
+    SyncRangeKind, compare_with_moco, reconcile,
 };
 pub use period_type::{Absence, PeriodType};
 pub use time::{Minutes, TimeOfDay};

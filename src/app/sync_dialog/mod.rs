@@ -16,6 +16,12 @@ use crate::{
     moco::{MocoError, RequestId},
 };
 
+mod sync_run;
+mod syncing;
+
+use sync_run::SyncRun;
+pub(super) use sync_run::WriteStatus;
+
 /// A button of the dialog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum SyncButton {
@@ -48,6 +54,8 @@ pub(super) enum SyncOutcome {
     /// A new comparison must start: the sync range changed, or Retry was
     /// pressed.
     Compare,
+    /// The sync started: its first day must be written.
+    Synchronize,
     Close,
     /// The dialog closes without syncing, and the day list selects this day.
     GoTo(Date),
@@ -77,6 +85,12 @@ pub(super) struct SyncDialog {
     selected: Date,
     pub range: RadioGroup<SyncRangeKind>,
     pub comparison: Comparison,
+    /// The activities Moco booked in the compared range, which a sync
+    /// reconciles.
+    booked: Vec<BookedActivity>,
+    /// The sync of the comparison's sync differences; from its start on,
+    /// the range and Synchronize are locked.
+    sync: Option<SyncRun>,
     /// The index of the selected day row of the table.
     selected_row: usize,
     /// The index of the topmost day row shown; the table scrolls to keep
@@ -106,6 +120,8 @@ impl SyncDialog {
                 chosen: 1,
             },
             comparison: Comparison::Compared(Vec::new()),
+            booked: Vec::new(),
+            sync: None,
             selected_row: 0,
             first_shown_row: 0,
             focus: SyncFocus::Range,
@@ -137,18 +153,6 @@ impl SyncDialog {
         }
     }
 
-    /// Whether the dialog waits for Moco.
-    pub fn is_comparing(&self) -> bool {
-        matches!(self.comparison, Comparison::Comparing { .. })
-    }
-
-    /// Advances the spinner while comparing.
-    pub fn tick(&mut self) {
-        if let Comparison::Comparing { ticks, .. } = &mut self.comparison {
-            *ticks += 1;
-        }
-    }
-
     /// Compares `timesheet` with the `activities` Moco booked, or shows why
     /// fetching them failed, if they answer the current `request`; otherwise
     /// ignores them.
@@ -168,6 +172,7 @@ impl SyncDialog {
         {
             self.comparison = match activities {
                 Ok(activities) => {
+                    self.booked = activities.to_vec();
                     Comparison::Compared(compare_with_moco(timesheet, range, activities, today))
                 }
                 Err(error) => Comparison::Failed(error.to_string()),
@@ -238,10 +243,12 @@ impl SyncDialog {
     }
 
     /// Changes the chosen range with `change`; asks for a new comparison if
-    /// it changed.
+    /// it changed. The range is locked once the sync started.
     fn change_range(&mut self, change: fn(&mut RadioGroup<SyncRangeKind>)) -> SyncOutcome {
         let before = self.range.chosen;
-        change(&mut self.range);
+        if self.sync.is_none() {
+            change(&mut self.range);
+        }
         self.outcome_of_range_change(before)
     }
 
@@ -254,11 +261,11 @@ impl SyncDialog {
         }
     }
 
-    /// Chooses the range whose hotkey is `letter`, or else presses the
-    /// enabled button with that hotkey.
+    /// Chooses the range whose hotkey is `letter` unless the range is
+    /// locked, or else presses the enabled button with that hotkey.
     fn use_hotkey(&mut self, letter: char) -> SyncOutcome {
         let before = self.range.chosen;
-        if self.range.use_hotkey(letter) {
+        if self.sync.is_none() && self.range.use_hotkey(letter) {
             return self.outcome_of_range_change(before);
         }
         self.slots()
@@ -296,10 +303,13 @@ impl SyncDialog {
         SyncOutcome::Open
     }
 
-    /// Returns going to the selected day row's day.
+    /// Returns going to the selected day row's day; nothing while the sync
+    /// runs.
     fn go_to_selected_day(&self) -> SyncOutcome {
+        let syncing = self.sync.as_ref().is_some_and(|sync| !sync.is_done());
         self.day_rows()
             .nth(self.selected_row)
+            .filter(|_| !syncing)
             .map_or(SyncOutcome::Open, |day| SyncOutcome::GoTo(day.date))
     }
 
@@ -339,22 +349,31 @@ impl SyncDialog {
 
     /// Returns the buttons in screen order: the default button, Synchronize
     /// or, after a failed comparison, Retry in its place with the same
-    /// hotkey; then Cancel.
+    /// hotkey; then Cancel, or Close once the sync is done.
     fn slots(&self) -> [ButtonSlot; 2] {
         let default = if matches!(self.comparison, Comparison::Failed(_)) {
             ("Retry", 's', SyncButton::Retry)
         } else {
             ("Synchronize", 's', SyncButton::Synchronize)
         };
-        [default, ("Cancel", 'c', SyncButton::Cancel)]
+        let cancel = if self.sync.as_ref().is_some_and(SyncRun::is_done) {
+            "Close"
+        } else {
+            "Cancel"
+        };
+        [default, (cancel, 'c', SyncButton::Cancel)]
     }
 
     /// Whether `button` can act. Synchronize can only once a comparison
-    /// with Moco found sync differences, Retry only after it failed.
+    /// with Moco found sync differences, until the sync starts; Retry only
+    /// after the comparison failed.
     fn is_enabled(&self, button: SyncButton) -> bool {
         match button {
-            SyncButton::Synchronize => matches!(&self.comparison, Comparison::Compared(days)
-                if days.iter().any(ComparedDay::is_sync_difference)),
+            SyncButton::Synchronize => {
+                self.sync.is_none()
+                    && matches!(&self.comparison, Comparison::Compared(days)
+                        if days.iter().any(ComparedDay::is_sync_difference))
+            }
             SyncButton::Retry => matches!(self.comparison, Comparison::Failed(_)),
             SyncButton::Cancel => true,
         }
@@ -369,10 +388,10 @@ impl SyncDialog {
     }
 
     /// Returns what pressing `button` means; a disabled button does nothing.
-    fn press(&self, button: SyncButton) -> SyncOutcome {
+    fn press(&mut self, button: SyncButton) -> SyncOutcome {
         match button {
             _ if !self.is_enabled(button) => SyncOutcome::Open,
-            SyncButton::Synchronize => SyncOutcome::Open,
+            SyncButton::Synchronize => self.start_sync(),
             SyncButton::Retry => SyncOutcome::Compare,
             SyncButton::Cancel => SyncOutcome::Close,
         }

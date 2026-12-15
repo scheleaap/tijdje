@@ -31,6 +31,12 @@ pub enum AppEvent {
         request: RequestId,
         activities: Result<Vec<BookedActivity>, MocoError>,
     },
+    /// The outcome of [`crate::moco::Moco::write_day`] for `request`: done,
+    /// or the error that stopped it.
+    DayWritten {
+        request: RequestId,
+        result: Result<(), MocoError>,
+    },
 }
 
 /// How often the queue ticks.

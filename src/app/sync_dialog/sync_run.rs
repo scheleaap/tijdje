@@ -1,0 +1,95 @@
+//! A sync of the Sync dialog: writing its sync differences to Moco one day
+//! at a time, so stopping after the current day is well-defined.
+
+use crate::{
+    domain::{ActivityWrite, BookedActivity, ComparedDay, DayComparison, reconcile},
+    moco::{MocoError, RequestId},
+};
+
+/// Where the write of a sync difference stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::app) enum WriteStatus {
+    /// Not written yet; `writes` make Moco match.
+    Pending(Vec<ActivityWrite>),
+    /// Waiting for Moco's answer to `request`.
+    Writing(RequestId),
+    Written,
+    /// Moco refused or failed; it is not retried.
+    Failed(MocoError),
+}
+
+/// The progress of a sync: a status per compared day, `None` for an
+/// excluded day, which is never written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct SyncRun {
+    statuses: Vec<Option<WriteStatus>>,
+    /// The clock ticks since the sync started, to animate the spinner.
+    pub ticks: usize,
+}
+
+impl SyncRun {
+    /// Prepares a sync of the sync differences in `days` against the
+    /// `booked` activities they were compared with.
+    pub fn new(days: &[ComparedDay], booked: &[BookedActivity]) -> Self {
+        let statuses = days
+            .iter()
+            .map(|day| match day.comparison {
+                DayComparison::Differs { worked, .. } => {
+                    Some(WriteStatus::Pending(reconcile(day.date, worked, booked)))
+                }
+                DayComparison::Excluded { .. } => None,
+            })
+            .collect();
+        Self { statuses, ticks: 0 }
+    }
+
+    /// Returns the status of the compared day at `index`; `None` for an
+    /// excluded day.
+    pub fn status(&self, index: usize) -> Option<&WriteStatus> {
+        self.statuses.get(index).and_then(Option::as_ref)
+    }
+
+    /// Marks the next pending day as written by `request` and returns its
+    /// writes; `None` once no day is pending.
+    pub fn write_next(&mut self, request: RequestId) -> Option<Vec<ActivityWrite>> {
+        let next = self
+            .statuses
+            .iter_mut()
+            .flatten()
+            .find(|status| matches!(status, WriteStatus::Pending(_)))?;
+        match std::mem::replace(next, WriteStatus::Writing(request)) {
+            WriteStatus::Pending(writes) => Some(writes),
+            _ => unreachable!("only a pending day is found"),
+        }
+    }
+
+    /// Records `result` for the day written by `request`. Returns whether
+    /// it was current; a result of any other request is ignored.
+    pub fn finish(&mut self, request: RequestId, result: Result<(), MocoError>) -> bool {
+        let day = self
+            .statuses
+            .iter_mut()
+            .flatten()
+            .find(|status| **status == WriteStatus::Writing(request));
+        day.map(|status| {
+            *status = result.map_or_else(WriteStatus::Failed, |()| WriteStatus::Written);
+        })
+        .is_some()
+    }
+
+    /// Whether a day is being written.
+    pub fn is_writing(&self) -> bool {
+        self.statuses
+            .iter()
+            .flatten()
+            .any(|status| matches!(status, WriteStatus::Writing(_)))
+    }
+
+    /// Whether every sync difference has been written or failed.
+    pub fn is_done(&self) -> bool {
+        self.statuses
+            .iter()
+            .flatten()
+            .all(|status| matches!(status, WriteStatus::Written | WriteStatus::Failed(_)))
+    }
+}

@@ -9,7 +9,7 @@ use ureq::{RequestBuilder, typestate::WithoutBody};
 
 use super::{MOCO_PROJECT_ID, MOCO_TASK_ID, Moco, MocoCredentials, MocoError, RequestId};
 use crate::{
-    domain::{BookedActivity, SyncRange},
+    domain::{ActivityWrite, BookedActivity, SyncRange},
     events::{AppEvent, EventSender},
 };
 
@@ -75,6 +75,17 @@ impl Moco for HttpMoco {
                 request,
                 activities,
             })
+        });
+    }
+
+    /// Not implemented yet: reports every day write as failed.
+    fn write_day(&mut self, request: RequestId, _writes: Vec<ActivityWrite>) {
+        // Without a queue, the app has quit and nobody waits for it.
+        self.sender.send(AppEvent::DayWritten {
+            request,
+            result: Err(MocoError(
+                "Writing to Moco is not implemented yet".to_owned(),
+            )),
         });
     }
 }

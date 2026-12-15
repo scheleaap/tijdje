@@ -3,7 +3,7 @@
 
 pub mod http;
 
-use crate::domain::SyncRange;
+use crate::domain::{ActivityWrite, SyncRange};
 
 /// What Tijdje needs to reach a Moco account: from the environment
 /// variables `TIJDJE_MOCO_ACCOUNT` and `TIJDJE_MOCO_API_KEY`.
@@ -54,4 +54,10 @@ pub trait Moco {
     /// arrive as [`crate::events::AppEvent::BookedActivities`], or a
     /// [`MocoError`] if the request fails.
     fn fetch_booked_activities(&mut self, request: RequestId, range: SyncRange);
+
+    /// Requests `writes`, one day's reconcile decision, in order; the
+    /// outcome arrives as [`crate::events::AppEvent::DayWritten`], with a
+    /// [`MocoError`] if a write fails. Writes after a failed one are not
+    /// made.
+    fn write_day(&mut self, request: RequestId, writes: Vec<ActivityWrite>);
 }

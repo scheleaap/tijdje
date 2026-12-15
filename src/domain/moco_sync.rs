@@ -158,3 +158,44 @@ fn booked_time_on(booked: &[BookedActivity], date: Date) -> Minutes {
         .sum();
     Minutes(i32::try_from((seconds + 30).div_euclid(60)).unwrap_or(i32::MAX))
 }
+
+/// A write to Moco that a reconcile decides on, for one activity on the
+/// synced project's task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActivityWrite {
+    /// Creates an activity on `date` lasting `seconds`, without a
+    /// description.
+    Create { date: Date, seconds: i64 },
+    /// Sets the duration of activity `id` to `seconds`; its description
+    /// stays.
+    Update { id: u64, seconds: i64 },
+    /// Deletes activity `id`.
+    Delete { id: u64 },
+}
+
+/// Returns the writes that make the time booked on `date` equal `target`,
+/// given the `booked` activities, in Moco's order; activities on other days
+/// are ignored. With a target of zero, every activity on `date` is deleted;
+/// without activities, one is created; otherwise the first is updated and
+/// the others are deleted.
+pub fn reconcile(date: Date, target: Minutes, booked: &[BookedActivity]) -> Vec<ActivityWrite> {
+    let on_date: Vec<u64> = booked
+        .iter()
+        .filter(|activity| activity.date == date)
+        .map(|activity| activity.id)
+        .collect();
+    let seconds = i64::from(target.0) * 60;
+    let deletes = |ids: &[u64]| -> Vec<ActivityWrite> {
+        ids.iter().map(|&id| ActivityWrite::Delete { id }).collect()
+    };
+    match on_date.as_slice() {
+        ids if target == Minutes(0) => deletes(ids),
+        [] => vec![ActivityWrite::Create { date, seconds }],
+        [first, others @ ..] => std::iter::once(ActivityWrite::Update {
+            id: *first,
+            seconds,
+        })
+        .chain(deletes(others))
+        .collect(),
+    }
+}

@@ -14,7 +14,7 @@ use ratatui::{
 };
 use tijdje::{
     app::App,
-    domain::{BookedActivity, SyncRange, SyncRangeKind},
+    domain::{ActivityWrite, BookedActivity, SyncRange, SyncRangeKind},
     events::{AppEvent, TickRate},
     moco::{Moco, MocoCredentials, MocoError, RequestId},
 };
@@ -41,6 +41,8 @@ impl Moco for FakeMoco {
     fn fetch_booked_activities(&mut self, request: RequestId, range: SyncRange) {
         self.0.borrow_mut().push((request, range));
     }
+
+    fn write_day(&mut self, _request: RequestId, _writes: Vec<ActivityWrite>) {}
 }
 
 /// Wed 11 Nov 2026, today and the selected day.

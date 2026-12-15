@@ -14,6 +14,7 @@ mod radio_group;
 mod render;
 mod screen;
 mod sync_dialog;
+mod sync_requests;
 mod tracking;
 
 use std::path::PathBuf;
@@ -36,9 +37,9 @@ use tracking::TrackingScreen;
 use crate::{
     clipboard::Clipboard,
     clock::Clock,
-    domain::{BookedActivity, Timesheet},
+    domain::Timesheet,
     events::{AppEvent, TickRate},
-    moco::{Moco, MocoCredentials, MocoError, RequestId},
+    moco::{Moco, MocoCredentials, RequestId},
     store::{self, FileSystem, LoadError},
 };
 
@@ -165,7 +166,7 @@ impl App {
     /// animates.
     pub fn tick_rate(&self) -> TickRate {
         match &self.overlay {
-            Overlay::Sync(sync) if sync.is_comparing() => TickRate::Fast,
+            Overlay::Sync(sync) if sync.is_waiting() => TickRate::Fast,
             _ => TickRate::Slow,
         }
     }
@@ -192,7 +193,7 @@ impl App {
     /// Handles an event from the event queue: a key as [`App::handle_key`]
     /// does; any other event reads today from the clock again, as a new
     /// frame follows it. A tick animates the Sync dialog's spinner, and
-    /// booked activities go to the Sync dialog.
+    /// booked activities and written days go to the Sync dialog.
     pub fn handle_event(&mut self, event: AppEvent) -> Outcome {
         if let AppEvent::Key(key) = event {
             return self.handle_key(key);
@@ -204,29 +205,10 @@ impl App {
                 request,
                 activities,
             } => self.show_booked(request, activities.as_deref()),
+            AppEvent::DayWritten { request, result } => self.show_written(request, result),
             AppEvent::Key(_) | AppEvent::Resize => {}
         }
         Outcome::Continue
-    }
-
-    /// Runs `f` on the Sync dialog, if it is open.
-    fn with_sync_dialog(&mut self, f: impl FnOnce(&mut SyncDialog)) {
-        if let Overlay::Sync(sync) = &mut self.overlay {
-            f(sync);
-        }
-    }
-
-    /// Hands the `activities` booked in Moco, or why fetching them failed,
-    /// the answer to `request`, to the Sync dialog.
-    fn show_booked(
-        &mut self,
-        request: RequestId,
-        activities: Result<&[BookedActivity], &MocoError>,
-    ) {
-        let (timesheet, today) = (self.doc.timesheet(), self.today);
-        if let Overlay::Sync(sync) = &mut self.overlay {
-            sync.show_booked(request, activities, timesheet, today);
-        }
     }
 
     /// Runs the steps every key needs, then hands the key to whoever has the
@@ -249,6 +231,7 @@ impl App {
                         sync.start_comparison(self.last_request);
                         self.request_booked_activities();
                     }
+                    SyncOutcome::Synchronize => self.write_next_day(),
                     SyncOutcome::Close => self.overlay = Overlay::None,
                     SyncOutcome::GoTo(date) => {
                         self.overlay = Overlay::None;
@@ -314,29 +297,6 @@ impl App {
             GlobalKey::Redo => self.step_through_history(Document::redo, "Nothing to redo"),
             GlobalKey::Help => self.open_overlay(Overlay::Help(HelpWindow::default())),
             GlobalKey::Sync => self.open_sync_dialog(),
-        }
-    }
-
-    /// Opens the Sync dialog, or says which credentials it needs if any is
-    /// missing. Returns `Outcome::Continue`.
-    fn open_sync_dialog(&mut self) -> Outcome {
-        if self.moco_credentials.is_none() {
-            self.notification.show(MISSING_MOCO_CREDENTIALS);
-            return Outcome::Continue;
-        }
-        self.last_request = self.last_request.next();
-        self.overlay = Overlay::Sync(SyncDialog::new(self.selected_day(), self.last_request));
-        self.request_booked_activities();
-        Outcome::Continue
-    }
-
-    /// Asks Moco for the activities booked in the sync range the Sync dialog
-    /// is comparing, if it is.
-    fn request_booked_activities(&mut self) {
-        if let (Overlay::Sync(sync), Some(moco)) = (&self.overlay, &mut self.moco)
-            && let Some((request, range)) = sync.comparing()
-        {
-            moco.fetch_booked_activities(request, range);
         }
     }
 

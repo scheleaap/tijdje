@@ -6,8 +6,8 @@ mod common;
 use common::{day, period};
 use jiff::civil::{Date, date};
 use tijdje::domain::{
-    BookedActivity, ComparedDay, DayComparison, Minutes, Period, PeriodType, SyncRange,
-    SyncRangeKind, Timesheet, compare_with_moco,
+    ActivityWrite, BookedActivity, ComparedDay, DayComparison, Minutes, Period, PeriodType,
+    SyncRange, SyncRangeKind, Timesheet, compare_with_moco, reconcile,
 };
 
 /// The days of the sync range of `kind` around `selected`.
@@ -214,4 +214,69 @@ fn days_outside_the_range_are_ignored() {
 
     // Then
     assert_eq!(compared, []);
+}
+
+#[test]
+fn reconciling_to_zero_deletes_every_activity() {
+    // Given
+    let monday = date(2026, 11, 9);
+    let booked = [activity(1, monday, 1800), activity(2, monday, 900)];
+
+    // When
+    let writes = reconcile(monday, Minutes(0), &booked);
+
+    // Then
+    assert_eq!(
+        writes,
+        [
+            ActivityWrite::Delete { id: 1 },
+            ActivityWrite::Delete { id: 2 }
+        ]
+    );
+}
+
+#[test]
+fn reconciling_a_day_without_activities_creates_one_with_the_target() {
+    // Given: only an activity on another day
+    let booked = [activity(1, date(2026, 11, 10), 1800)];
+
+    // When
+    let writes = reconcile(date(2026, 11, 9), Minutes(90), &booked);
+
+    // Then
+    assert_eq!(
+        writes,
+        [ActivityWrite::Create {
+            date: date(2026, 11, 9),
+            seconds: 5400,
+        }]
+    );
+}
+
+#[test]
+fn reconciling_updates_the_first_activity_and_deletes_the_others() {
+    // Given
+    let monday = date(2026, 11, 9);
+    let booked = [
+        activity(7, monday, 1800),
+        activity(3, date(2026, 11, 10), 900),
+        activity(5, monday, 900),
+        activity(4, monday, 600),
+    ];
+
+    // When
+    let writes = reconcile(monday, Minutes(75), &booked);
+
+    // Then
+    assert_eq!(
+        writes,
+        [
+            ActivityWrite::Update {
+                id: 7,
+                seconds: 4500
+            },
+            ActivityWrite::Delete { id: 5 },
+            ActivityWrite::Delete { id: 4 },
+        ]
+    );
 }

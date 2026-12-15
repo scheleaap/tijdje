@@ -8,7 +8,7 @@ use jiff::civil::{Date, date};
 use ratatui::{buffer::Buffer, crossterm::event::KeyCode, style::Color};
 use tijdje::{
     app::App,
-    domain::{BookedActivity, SyncRange},
+    domain::{ActivityWrite, BookedActivity, SyncRange},
     events::AppEvent,
     moco::{Moco, MocoCredentials, RequestId},
 };
@@ -31,6 +31,8 @@ impl Moco for FakeMoco {
     fn fetch_booked_activities(&mut self, request: RequestId, _range: SyncRange) {
         self.0.set(Some(request));
     }
+
+    fn write_day(&mut self, _request: RequestId, _writes: Vec<ActivityWrite>) {}
 }
 
 /// The app with the Sync dialog open on an empty timesheet, and its fake
