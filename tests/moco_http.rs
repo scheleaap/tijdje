@@ -1,0 +1,364 @@
+//! The Moco HTTP adapter, against an in-process stub server. Fixtures follow
+//! the examples in Moco's OpenAPI spec (https://docs.mocoapp.com/api/docs/v1.yaml).
+//! Never against a real Moco account.
+
+use std::{iter, net::TcpListener, time::Duration};
+
+use httpmock::{Method::GET, MockServer};
+use jiff::civil::date;
+use tijdje::{
+    domain::{BookedActivity, SyncRange},
+    events::{AppEvent, EventQueue, TickRate},
+    moco::{
+        MOCO_PROJECT_ID, MOCO_TASK_ID, Moco, RequestId,
+        http::{HttpMoco, MocoClient},
+    },
+};
+
+const API_KEY: &str = "6f95f9a0c40f4d6e8f9b17a123456789";
+const USER_ID: u64 = 933_590_696;
+
+/// A client for `server`, with a timeout long enough for a local server.
+fn client(server: &MockServer) -> MocoClient {
+    MocoClient::with_base_url(&server.base_url(), API_KEY, Duration::from_secs(2))
+}
+
+/// The body of `GET /session`, as in the OpenAPI example.
+fn session_body() -> String {
+    format!(r#"{{"id": {USER_ID}, "uuid": "7a60719d-912d-43e4-a1dc-7480effb4db0"}}"#)
+}
+
+/// Stubs `GET /session` for the API key.
+fn stub_session(server: &MockServer) {
+    server.mock(|when, then| {
+        when.method(GET)
+            .path("/session")
+            .header("Authorization", format!("Token token={API_KEY}"));
+        then.status(200)
+            .header("Content-Type", "application/json")
+            .body(session_body());
+    });
+}
+
+/// An activity as in the OpenAPI example of `GET /activities`, with `id`,
+/// `date` and `seconds` replaced.
+fn activity_json(id: u64, date: &str, seconds: i64) -> String {
+    format!(
+        r#"{{
+            "id": {id},
+            "date": "{date}",
+            "hours": 2.5,
+            "description": "Workshop preparation",
+            "billed": false,
+            "billable": true,
+            "invoice_id": null,
+            "tag": "consulting",
+            "remote_service": "jira",
+            "remote_id": "PROJ-123",
+            "remote_url": "https://jira.example.com/browse/PROJ-123",
+            "project": {{"id": {MOCO_PROJECT_ID}, "name": "Website Support", "billable": true}},
+            "task": {{"id": {MOCO_TASK_ID}, "name": "Project Management", "billable": true}},
+            "customer": {{"id": 1233434, "name": "Beispiel AG"}},
+            "user": {{"id": {USER_ID}, "firstname": "Michael", "lastname": "Mustermann"}},
+            "hourly_rate": 150,
+            "seconds": {seconds},
+            "worked_seconds": 9000,
+            "timer_started_at": null,
+            "created_at": "2024-03-21T09:00:00Z",
+            "updated_at": "2024-03-21T12:00:00Z"
+        }}"#
+    )
+}
+
+#[test]
+fn booked_activities_are_the_users_activities_on_the_task_in_the_range() {
+    // Given
+    let server = MockServer::start();
+    stub_session(&server);
+    let activities = server.mock(|when, then| {
+        when.method(GET)
+            .path("/activities")
+            .header("Authorization", format!("Token token={API_KEY}"))
+            .query_param("from", "2026-11-09")
+            .query_param("to", "2026-11-13")
+            .query_param("user_id", USER_ID.to_string())
+            .query_param("project_id", MOCO_PROJECT_ID.to_string())
+            .query_param("task_id", MOCO_TASK_ID.to_string());
+        then.status(200)
+            .header("Content-Type", "application/json")
+            .body(format!(
+                "[{}, {}]",
+                activity_json(7_770_001, "2026-11-09", 9000),
+                activity_json(7_770_002, "2026-11-11", 1800)
+            ));
+    });
+    let range = SyncRange {
+        first: date(2026, 11, 9),
+        last: date(2026, 11, 13),
+    };
+
+    // When
+    let booked = client(&server).booked_activities(range);
+
+    // Then
+    activities.assert();
+    assert_eq!(
+        booked.unwrap(),
+        vec![
+            BookedActivity {
+                id: 7_770_001,
+                date: date(2026, 11, 9),
+                seconds: 9000,
+            },
+            BookedActivity {
+                id: 7_770_002,
+                date: date(2026, 11, 11),
+                seconds: 1800,
+            },
+        ]
+    );
+}
+
+#[test]
+fn booked_activities_follow_the_pages_until_no_next_page_remains() {
+    // Given
+    let server = MockServer::start();
+    stub_session(&server);
+    let page_url = |page: u32| {
+        format!(
+            "{}/activities?from=2026-11-02&to=2026-11-30&user_id={USER_ID}&project_id={MOCO_PROJECT_ID}&task_id={MOCO_TASK_ID}&page={page}",
+            server.base_url()
+        )
+    };
+    let first = server.mock(|when, then| {
+        when.method(GET)
+            .path("/activities")
+            .query_param_missing("page");
+        then.status(200)
+            .header("Content-Type", "application/json")
+            .header(
+                "Link",
+                format!(
+                    r#"<{}>; rel="next", <{}>; rel="last""#,
+                    page_url(2),
+                    page_url(3)
+                ),
+            )
+            .body(format!("[{}]", activity_json(1, "2026-11-02", 60)));
+    });
+    let second = server.mock(|when, then| {
+        when.method(GET)
+            .path("/activities")
+            .header("Authorization", format!("Token token={API_KEY}"))
+            .query_param("page", "2");
+        then.status(200)
+            .header("Content-Type", "application/json")
+            .header(
+                "Link",
+                format!(
+                    r#"<{}>; rel="prev", <{}>; rel="next""#,
+                    page_url(1),
+                    page_url(3)
+                ),
+            )
+            .body(format!("[{}]", activity_json(2, "2026-11-16", 120)));
+    });
+    let third = server.mock(|when, then| {
+        when.method(GET)
+            .path("/activities")
+            .query_param("page", "3");
+        then.status(200)
+            .header("Content-Type", "application/json")
+            .header("Link", format!(r#"<{}>; rel="prev""#, page_url(2)))
+            .body(format!("[{}]", activity_json(3, "2026-11-30", 180)));
+    });
+    let range = SyncRange {
+        first: date(2026, 11, 2),
+        last: date(2026, 11, 30),
+    };
+
+    // When
+    let booked = client(&server).booked_activities(range).unwrap();
+
+    // Then
+    first.assert();
+    second.assert();
+    third.assert();
+    assert_eq!(
+        booked
+            .iter()
+            .map(|activity| activity.id)
+            .collect::<Vec<_>>(),
+        [1, 2, 3]
+    );
+}
+
+#[test]
+fn a_fetch_through_the_port_posts_its_result_to_the_event_queue() {
+    // Given
+    let server = MockServer::start();
+    stub_session(&server);
+    server.mock(|when, then| {
+        when.method(GET).path("/activities");
+        then.status(200)
+            .header("Content-Type", "application/json")
+            .body(format!("[{}]", activity_json(42, "2026-11-11", 600)));
+    });
+    let mut queue = EventQueue::new();
+    let mut moco = HttpMoco::new(client(&server), queue.sender());
+    let request = RequestId::default().next();
+    let day = date(2026, 11, 11);
+
+    // When
+    moco.fetch_booked_activities(
+        request,
+        SyncRange {
+            first: day,
+            last: day,
+        },
+    );
+
+    // Then
+    let event = iter::repeat_with(|| queue.next(TickRate::Fast).unwrap())
+        .take(50)
+        .find(|event| *event != AppEvent::Tick);
+    assert_eq!(
+        event,
+        Some(AppEvent::BookedActivities {
+            request,
+            activities: Ok(vec![BookedActivity {
+                id: 42,
+                date: day,
+                seconds: 600,
+            }]),
+        })
+    );
+}
+
+/// Returns the error message of fetching a day's booked activities from
+/// `server`, which answers every request with `status`.
+fn message_for_status(status: u16) -> String {
+    let server = MockServer::start();
+    server.mock(|when, then| {
+        when.any_request();
+        then.status(status)
+            .header("Content-Type", "application/json")
+            .body(r#"{"message": "Unauthorized"}"#);
+    });
+    let day = date(2026, 11, 11);
+    client(&server)
+        .booked_activities(SyncRange {
+            first: day,
+            last: day,
+        })
+        .unwrap_err()
+        .0
+}
+
+#[test]
+fn a_rejected_api_key_says_to_check_it() {
+    for status in [401, 403] {
+        // When
+        let message = message_for_status(status);
+
+        // Then
+        assert_eq!(
+            message, "Moco rejected the API key in TIJDJE_MOCO_API_KEY",
+            "status {status}"
+        );
+    }
+}
+
+#[test]
+fn the_rate_limit_says_to_try_again_later() {
+    // When
+    let message = message_for_status(429);
+
+    // Then
+    assert_eq!(message, "Too many requests to Moco: try again in a minute");
+}
+
+#[test]
+fn another_status_is_named() {
+    // When
+    let message = message_for_status(500);
+
+    // Then
+    assert_eq!(message, "Moco answered with HTTP status 500");
+}
+
+#[test]
+fn a_slow_answer_times_out() {
+    // Given
+    let server = MockServer::start();
+    server.mock(|when, then| {
+        when.any_request();
+        then.status(200)
+            .delay(Duration::from_millis(500))
+            .body(session_body());
+    });
+    let client = MocoClient::with_base_url(&server.base_url(), API_KEY, Duration::from_millis(50));
+    let day = date(2026, 11, 11);
+
+    // When
+    let error = client
+        .booked_activities(SyncRange {
+            first: day,
+            last: day,
+        })
+        .unwrap_err();
+
+    // Then
+    assert_eq!(error.0, "Moco did not answer in time");
+}
+
+#[test]
+fn an_unreachable_server_says_so() {
+    // Given
+    // Nothing listens on the port once the listener is gone.
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let base_url = format!("http://127.0.0.1:{port}");
+    let client = MocoClient::with_base_url(&base_url, API_KEY, Duration::from_secs(2));
+    let day = date(2026, 11, 11);
+
+    // When
+    let error = client
+        .booked_activities(SyncRange {
+            first: day,
+            last: day,
+        })
+        .unwrap_err();
+
+    // Then
+    assert!(error.0.starts_with("Could not reach Moco: "), "{}", error.0);
+}
+
+#[test]
+fn an_unexpected_answer_says_so() {
+    // Given
+    let server = MockServer::start();
+    server.mock(|when, then| {
+        when.any_request();
+        then.status(200).body("<html>Maintenance</html>");
+    });
+    let day = date(2026, 11, 11);
+
+    // When
+    let error = client(&server)
+        .booked_activities(SyncRange {
+            first: day,
+            last: day,
+        })
+        .unwrap_err();
+
+    // Then
+    assert!(
+        error.0.starts_with("Moco sent an unexpected answer: "),
+        "{}",
+        error.0
+    );
+}

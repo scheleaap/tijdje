@@ -6,7 +6,10 @@ use tijdje::{
     clipboard::SystemClipboard,
     clock::SystemClock,
     events::{self, EventQueue},
-    moco::MocoCredentials,
+    moco::{
+        MocoCredentials,
+        http::{HttpMoco, MocoClient},
+    },
     store::RealFileSystem,
     terminal, wide_symbols,
 };
@@ -61,8 +64,13 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let mut queue = EventQueue::new();
     app.set_clipboard(Box::new(SystemClipboard::new()));
     if let Some(credentials) = moco_credentials() {
+        app.set_moco(Box::new(HttpMoco::new(
+            MocoClient::new(&credentials),
+            queue.sender(),
+        )));
         app.set_moco_credentials(credentials);
     }
     let mut terminal = match terminal::init() {
@@ -72,7 +80,6 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let mut queue = EventQueue::new();
     events::spawn_terminal_reader(queue.sender());
     let result = (|| -> std::io::Result<()> {
         loop {

@@ -1,6 +1,8 @@
 //! Access to Moco, the time-tracking service that a Moco sync books worked
 //! time in.
 
+pub mod http;
+
 use crate::domain::SyncRange;
 
 /// What Tijdje needs to reach a Moco account: from the environment
