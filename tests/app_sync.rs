@@ -156,10 +156,10 @@ fn the_day_being_written_shows_a_spinner_that_animates() {
     // Then
     let rows = rows_of(&mut app);
     let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(monday.contains("ma  9 nov │  2h00m │  1h00m ⠙"), "{monday}");
+    assert!(monday.contains("ma  9 nov │  2h00m │     1h00m ⠙"), "{monday}");
     let tuesday = row_containing(&rows, "di 10 nov │");
     assert!(
-        tuesday.contains("di 10 nov │  1h00m │    40m  "),
+        tuesday.contains("di 10 nov │  1h00m │       40m  "),
         "{tuesday}"
     );
 }
@@ -175,7 +175,7 @@ fn a_written_day_gets_a_check_mark_and_the_next_day_is_written() {
     // Then
     let rows = rows_of(&mut app);
     let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(monday.contains("ma  9 nov │  2h00m │  1h00m ✓"), "{monday}");
+    assert!(monday.contains("ma  9 nov │  2h00m │     1h00m ✓"), "{monday}");
     assert_eq!(
         moco.writes()[1].1,
         [
@@ -200,7 +200,7 @@ fn a_refused_day_gets_a_cross_and_the_sync_continues() {
     let rows = rows_of(&mut app);
     let monday = row_containing(&rows, "ma  9 nov │");
     assert!(
-        monday.contains("ma  9 nov │  2h00m │  1h00m ✗ "),
+        monday.contains("ma  9 nov │  2h00m │     1h00m ✗ "),
         "{monday}"
     );
     assert!(!monday.contains("Locked"), "{monday}");

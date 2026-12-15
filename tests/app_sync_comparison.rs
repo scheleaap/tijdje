@@ -198,7 +198,7 @@ fn results_list_each_difference_below_the_headers() {
         "{rows:#?}"
     );
     let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(monday.contains("ma  9 nov │  2h00m │  1h00m"), "{monday}");
+    assert!(monday.contains("ma  9 nov │  2h00m │     1h00m"), "{monday}");
     assert!(row_index(&rows, "ma  9 nov │") > headers);
     assert!(!rows.join("\n").contains("di 10 nov │"));
     assert!(!rows.join("\n").contains(COMPARING));
@@ -220,7 +220,7 @@ fn booked_time_that_is_not_a_whole_minute_shows_its_seconds() {
     // Then
     let rows = rows(&buffer(&mut app));
     let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(monday.contains("ma  9 nov │  2h00m │ 1h59m59s"), "{monday}");
+    assert!(monday.contains("ma  9 nov │  2h00m │  1h59m59s"), "{monday}");
 }
 
 #[test]
@@ -311,7 +311,7 @@ fn the_comparison_uses_unsaved_changes() {
     // Then
     let rows = rows(&buffer(&mut app));
     let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(monday.contains("ma  9 nov │     0m │  1h00m"), "{monday}");
+    assert!(monday.contains("ma  9 nov │     0m │     1h00m"), "{monday}");
 }
 
 #[test]
@@ -466,7 +466,7 @@ fn a_successful_retry_brings_synchronize_back() {
     // Then
     let text = screen(&mut app);
     assert!(!text.contains("Retry"), "{text}");
-    assert!(text.contains("ma  9 nov │  2h00m │  1h00m"), "{text}");
+    assert!(text.contains("ma  9 nov │  2h00m │     1h00m"), "{text}");
     assert!(!synchronize_is_disabled(&mut app));
 }
 
