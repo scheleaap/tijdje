@@ -348,11 +348,11 @@ impl SyncDialog {
     }
 
     /// Returns the buttons in screen order: the default button, Synchronize
-    /// or, after a failed comparison, Retry in its place with the same
-    /// hotkey; then Cancel, or Close once the sync is done.
+    /// or, after a failed comparison, Retry in its place; then Cancel, or
+    /// Close once the sync is done.
     fn slots(&self) -> [ButtonSlot; 2] {
         let default = if matches!(self.comparison, Comparison::Failed(_)) {
-            ("Retry", 's', SyncButton::Retry)
+            ("Retry", 'r', SyncButton::Retry)
         } else {
             ("Synchronize", 's', SyncButton::Synchronize)
         };

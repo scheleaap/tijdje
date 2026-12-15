@@ -352,14 +352,43 @@ fn after_a_failure_retry_replaces_synchronize() {
 }
 
 #[test]
-fn hotkey_s_retries_the_comparison_for_the_same_range() {
+fn retry_shows_its_hotkey_r_in_blue() {
+    // Given
+    let (mut app, moco) = app_with_dialog();
+
+    // When
+    fail(&mut app, moco.last_request(), NO_NETWORK);
+
+    // Then
+    let buffer = buffer(&mut app);
+    let y = u16::try_from(row_index(&rows(&buffer), " Retry ")).unwrap();
+    let x = column_of(&buffer, y, " Retry ").unwrap();
+    assert_eq!(buffer[(x + 1, y)].symbol(), "R");
+    assert_eq!(buffer[(x + 1, y)].fg, Color::Blue);
+}
+
+#[test]
+fn hotkey_s_does_not_retry() {
+    // Given
+    let (mut app, moco) = app_with_dialog();
+    fail(&mut app, moco.last_request(), NO_NETWORK);
+
+    // When
+    press(&mut app, KeyCode::Char('s'));
+
+    // Then
+    assert_eq!(moco.requests().len(), 1);
+}
+
+#[test]
+fn hotkey_r_retries_the_comparison_for_the_same_range() {
     // Given
     let (mut app, moco) = app_with_dialog();
     let failed = moco.last_request();
     fail(&mut app, failed, NO_NETWORK);
 
     // When
-    press(&mut app, KeyCode::Char('s'));
+    press(&mut app, KeyCode::Char('r'));
 
     // Then
     let requests = moco.requests();
