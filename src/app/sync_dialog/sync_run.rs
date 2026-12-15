@@ -1,6 +1,7 @@
 //! A sync of the Sync dialog: writing its sync differences to Moco one day
 //! at a time, so stopping after the current day is well-defined.
 
+use super::spinner::Spinner;
 use crate::{
     app::ports::{MocoError, RequestId},
     domain::{ActivityWrite, BookedActivity, ComparedDay, DayComparison, reconcile},
@@ -9,10 +10,11 @@ use crate::{
 /// Where the write of a sync difference stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::app) enum WriteStatus {
-    /// Not written yet; `writes` make Moco match.
+    /// Not written yet; the writes make Moco match.
     Pending(Vec<ActivityWrite>),
-    /// Waiting for Moco's answer to `request`.
+    /// Waiting for Moco's answer to the request.
     Writing(RequestId),
+    /// Moco matches Tijdje for the day.
     Written,
     /// Moco refused or failed; it is not retried.
     Failed(MocoError),
@@ -25,8 +27,8 @@ pub(super) struct SyncRun {
     statuses: Vec<Option<WriteStatus>>,
     /// Whether the sync was stopped: no further day is written.
     stopped: bool,
-    /// The clock ticks since the sync started, to animate the spinner.
-    pub ticks: usize,
+    /// Shows that a day is being written.
+    spinner: Spinner,
 }
 
 impl SyncRun {
@@ -45,7 +47,7 @@ impl SyncRun {
         Self {
             statuses,
             stopped: false,
-            ticks: 0,
+            spinner: Spinner::default(),
         }
     }
 
@@ -53,6 +55,16 @@ impl SyncRun {
     /// excluded day.
     pub fn status(&self, index: usize) -> Option<&WriteStatus> {
         self.statuses.get(index).and_then(Option::as_ref)
+    }
+
+    /// Returns the spinner of the day being written.
+    pub fn spinner(&self) -> Spinner {
+        self.spinner
+    }
+
+    /// Advances the spinner.
+    pub fn tick(&mut self) {
+        self.spinner.tick();
     }
 
     /// Stops the sync: the day being written finishes, but no further day
@@ -64,12 +76,12 @@ impl SyncRun {
     /// Marks the next pending day as written by `request` and returns its
     /// writes; `None` once no day is pending or the sync was stopped.
     pub fn write_next(&mut self, request: RequestId) -> Option<Vec<ActivityWrite>> {
+        let stopped = self.stopped;
         let next = self
             .statuses
             .iter_mut()
             .flatten()
-            .filter(|_| !self.stopped)
-            .find(|status| matches!(status, WriteStatus::Pending(_)))?;
+            .find(|status| !stopped && matches!(status, WriteStatus::Pending(_)))?;
         match std::mem::replace(next, WriteStatus::Writing(request)) {
             WriteStatus::Pending(writes) => Some(writes),
             _ => unreachable!("only a pending day is found"),
@@ -90,7 +102,7 @@ impl SyncRun {
         .is_some()
     }
 
-    /// Whether a day is being written.
+    /// Returns whether a day is being written.
     pub fn is_writing(&self) -> bool {
         self.statuses
             .iter()
@@ -98,8 +110,9 @@ impl SyncRun {
             .any(|status| matches!(status, WriteStatus::Writing(_)))
     }
 
-    /// Whether the sync is over: every sync difference has been written or
-    /// failed, or the sync was stopped and no day is being written.
+    /// Returns whether the sync is over: every sync difference has been
+    /// written or failed, or the sync was stopped and no day is being
+    /// written.
     pub fn is_done(&self) -> bool {
         let finished =
             |status: &WriteStatus| matches!(status, WriteStatus::Written | WriteStatus::Failed(_));

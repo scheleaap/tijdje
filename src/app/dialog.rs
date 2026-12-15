@@ -29,10 +29,21 @@ pub enum Anyway {
 /// How a dialog button shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ButtonState {
+    /// It can act, but isn't selected.
     Normal,
+    /// It is selected: Enter presses it.
     Selected,
     /// It can't act: faint, without a blue hotkey.
     Disabled,
+}
+
+/// A dialog button as it shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShownButton {
+    /// The label; its first letter is the hotkey.
+    pub label: &'static str,
+    /// How it shows.
+    pub state: ButtonState,
 }
 
 /// A dialog with labeled buttons, each standing for an action of type `A`.

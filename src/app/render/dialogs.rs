@@ -3,7 +3,7 @@
 use ratatui::{
     Frame,
     layout::{Alignment, Margin, Rect},
-    style::Color,
+    style::{Color, Style},
     text::{Line, Span},
     widgets::{Block, Clear, Padding, Paragraph},
 };
@@ -12,7 +12,11 @@ use super::style::{
     BUTTON, DIALOG, DIALOG_TITLE, DISABLED_BUTTON, FIELD, FOCUSED_FIELD, NOTIFICATION, PANEL,
     SELECTED_BUTTON, SHADOW_OFFSET, fit, render_shadow, to_u16,
 };
-use crate::app::{Dialog, active_input::ActiveInput, dialog::ButtonState};
+use crate::app::{
+    Dialog,
+    active_input::ActiveInput,
+    dialog::{ButtonState, ShownButton},
+};
 
 /// The narrowest a dialog gets, in cells.
 const DIALOG_MIN_WIDTH: usize = 40;
@@ -128,44 +132,70 @@ fn render_dialog_input(
 
 /// Returns the dialog's buttons in a row, with button `selected` highlighted.
 fn button_spans<A>(dialog: &Dialog<A>, selected: Option<usize>) -> Vec<Span<'static>> {
-    let buttons: Vec<(&str, ButtonState)> = dialog
+    let buttons: Vec<ShownButton> = dialog
         .buttons
         .iter()
         .enumerate()
-        .map(|(i, (label, _))| {
-            let state = if Some(i) == selected {
+        .map(|(i, &(label, _))| ShownButton {
+            label,
+            state: if Some(i) == selected {
                 ButtonState::Selected
             } else {
                 ButtonState::Normal
-            };
-            (*label, state)
+            },
         })
         .collect();
     button_row(&buttons)
 }
 
-/// Returns `buttons`, each a label and how it shows, in a row. An enabled
-/// button's hotkey, its first letter, is blue.
-pub(super) fn button_row(buttons: &[(&str, ButtonState)]) -> Vec<Span<'static>> {
-    let mut spans: Vec<Span> = Vec::new();
-    for (i, &(label, state)) in buttons.iter().enumerate() {
-        let (style, hotkey_style) = match state {
-            ButtonState::Normal => (BUTTON, BUTTON.fg(Color::Blue)),
-            ButtonState::Selected => (SELECTED_BUTTON, SELECTED_BUTTON.fg(Color::Blue)),
-            ButtonState::Disabled => (DISABLED_BUTTON, DISABLED_BUTTON),
-        };
-        let mut chars = label.chars();
-        let hotkey: String = chars.next().into_iter().collect();
-        if i > 0 {
-            spans.push(Span::styled("  ", DIALOG));
-        }
-        spans.extend([
-            Span::styled(" ", style),
-            Span::styled(hotkey, hotkey_style),
-            Span::styled(format!("{} ", chars.as_str()), style),
-        ]);
-    }
-    spans
+/// Returns `buttons` in a row, 2 cells apart. An enabled button's hotkey,
+/// its first letter, is blue.
+pub(super) fn button_row(buttons: &[ShownButton]) -> Vec<Span<'static>> {
+    buttons
+        .iter()
+        .enumerate()
+        .flat_map(|(i, button)| {
+            let gap = (i > 0).then(|| Span::styled("  ", DIALOG));
+            gap.into_iter().chain(button_label(*button))
+        })
+        .collect()
+}
+
+/// Returns the spans of `button`: its label with 1 cell of padding on both
+/// sides, in the colors of its state.
+fn button_label(button: ShownButton) -> Vec<Span<'static>> {
+    let (style, hotkey_style) = match button.state {
+        ButtonState::Normal => (BUTTON, BUTTON.fg(Color::Blue)),
+        ButtonState::Selected => (SELECTED_BUTTON, SELECTED_BUTTON.fg(Color::Blue)),
+        ButtonState::Disabled => (DISABLED_BUTTON, DISABLED_BUTTON),
+    };
+    std::iter::once(Span::styled(" ", style))
+        .chain(label_with_hotkey(button.label, 0, style, hotkey_style))
+        .chain([Span::styled(" ", style)])
+        .collect()
+}
+
+/// Returns `label` in `style` with its letter at `hotkey`, a character
+/// index, in `hotkey_style`.
+pub(super) fn label_with_hotkey(
+    label: &str,
+    hotkey: usize,
+    style: Style,
+    hotkey_style: Style,
+) -> [Span<'static>; 3] {
+    let start = label
+        .char_indices()
+        .nth(hotkey)
+        .map_or(label.len(), |(i, _)| i);
+    let end = label[start..]
+        .chars()
+        .next()
+        .map_or(start, |letter| start + letter.len_utf8());
+    [
+        Span::styled(label[..start].to_owned(), style),
+        Span::styled(label[start..end].to_owned(), hotkey_style),
+        Span::styled(label[end..].to_owned(), style),
+    ]
 }
 
 /// Draws a global notification: `text` centered across the screen, floating over

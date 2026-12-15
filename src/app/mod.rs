@@ -158,9 +158,10 @@ impl App {
     /// Returns how often the event queue must tick: fast while a spinner
     /// animates.
     pub fn tick_rate(&self) -> TickRate {
-        match &self.overlay {
-            Overlay::Sync(sync) if sync.is_waiting() => TickRate::Fast,
-            _ => TickRate::Slow,
+        if self.overlay.sync().is_some_and(SyncDialog::is_waiting) {
+            TickRate::Fast
+        } else {
+            TickRate::Slow
         }
     }
 
@@ -188,20 +189,31 @@ impl App {
     /// frame follows it. A tick animates the Sync dialog's spinner, and
     /// booked activities and written days go to the Sync dialog.
     pub fn handle_event(&mut self, event: AppEvent) -> Outcome {
-        if let AppEvent::Key(key) = event {
-            return self.handle_key(key);
-        }
-        self.refresh_today();
         match event {
-            AppEvent::Tick => self.with_sync_dialog(SyncDialog::tick),
+            AppEvent::Key(key) => self.handle_key(key),
+            event => {
+                self.refresh_today();
+                self.handle_background_event(event);
+                Outcome::Continue
+            }
+        }
+    }
+
+    /// Handles an event other than a key.
+    fn handle_background_event(&mut self, event: AppEvent) {
+        match event {
+            AppEvent::Tick => {
+                if let Some(sync) = self.overlay.sync_mut() {
+                    sync.tick();
+                }
+            }
             AppEvent::BookedActivities {
                 request,
                 activities,
-            } => self.show_booked(request, activities.as_deref()),
-            AppEvent::DayWritten { request, result } => self.show_written(request, result),
+            } => self.receive_booked(request, activities.as_deref()),
+            AppEvent::DayWritten { request, result } => self.receive_written(request, result),
             AppEvent::Key(_) | AppEvent::Resize => {}
         }
-        Outcome::Continue
     }
 
     /// Runs the steps every key needs, then hands the key to whoever has the
@@ -217,21 +229,8 @@ impl App {
                 None => Outcome::Continue,
             },
             Overlay::Sync(sync) => {
-                match sync.handle_key(key) {
-                    SyncOutcome::Open => {}
-                    SyncOutcome::Compare => {
-                        self.last_request = self.last_request.next();
-                        sync.start_comparison(self.last_request);
-                        self.request_booked_activities();
-                    }
-                    SyncOutcome::Synchronize => self.write_next_day(),
-                    SyncOutcome::Close => self.overlay = Overlay::None,
-                    SyncOutcome::GoTo(date) => {
-                        self.overlay = Overlay::None;
-                        let (tracking, mut cx) = self.tracking_with_context();
-                        tracking.go_to_day(date, &mut cx);
-                    }
-                }
+                let outcome = sync.handle_key(key);
+                self.carry_out_sync(outcome);
                 Outcome::Continue
             }
             Overlay::Help(help) => {

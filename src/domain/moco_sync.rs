@@ -157,9 +157,7 @@ fn exclusion_reason(day: &Day, date: Date, today: Date) -> Option<String> {
     day.check(date, today)
         .map(|problem| problem.message)
         .or_else(|| {
-            day.periods
-                .iter()
-                .find(|period| period.is_open())
+            day.open_period()
                 .map(|period| format!("Open period {}", period.label()))
         })
 }

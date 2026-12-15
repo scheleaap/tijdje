@@ -4,8 +4,11 @@
 /// the label, and the value it stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct RadioOption<T> {
+    /// The text after the radio button.
     pub label: &'static str,
+    /// The index of the hotkey letter in `label`.
     pub hotkey: usize,
+    /// The value the option stands for.
     pub value: T,
 }
 
@@ -19,8 +22,17 @@ impl<T> RadioOption<T> {
 /// Options of type `T`, of which exactly one is chosen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct RadioGroup<T> {
+    /// The options, top to bottom.
     pub options: Vec<RadioOption<T>>,
+    /// The index of the chosen option.
     pub chosen: usize,
+}
+
+impl<T: Copy> RadioGroup<T> {
+    /// Returns the value of the chosen option.
+    pub fn chosen_value(&self) -> T {
+        self.options[self.chosen].value
+    }
 }
 
 impl<T> RadioGroup<T> {

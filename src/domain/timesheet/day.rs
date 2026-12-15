@@ -85,6 +85,11 @@ impl Day {
             .sum()
     }
 
+    /// Returns the day's first open period, still running without a To.
+    pub fn open_period(&self) -> Option<&Period> {
+        self.periods.iter().find(|period| period.is_open())
+    }
+
     /// Returns the duration of `period` on this day: a part of day depends on the
     /// day's regular expected working time.
     pub fn duration_of(&self, period: &Period) -> Option<Minutes> {
