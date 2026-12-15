@@ -11,7 +11,7 @@
 - [x] During the sync, each row shows a spinner while its day is written, then ✓, or ✗ with the message; excluded days are not written
 - [x] A refused day (e.g. 422) gets ✗ and is not retried; the sync continues with the next day
 - [x] During the sync, the radio group, Synchronize and Enter on the table are locked
-- [x] Esc or Cancel during the sync stops after the current day; results that arrive after that are ignored
+- [x] Esc or Cancel during the sync stops after the current day; the dialog stays open until that day shows its ✓ or ✗, then offers Close
 - [x] When the sync ends, Cancel becomes **C**lose; no new comparison runs
 - [x] Domain tests for the reconcile rule; app tests with a fake `Moco`
 
