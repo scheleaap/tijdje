@@ -14,4 +14,4 @@
 
 ## Comments
 
-- 2026-12-15: If a range change (d/w/m) empties the table while it has focus, focus must move to the radio group, not to the first enabled button. To be fixed in the code-review round.
+- 2026-12-15: If a range change (d/w/m) empties the table while it has focus, focus must move to the radio group, not to the first enabled button. Resolved in the code-review round.

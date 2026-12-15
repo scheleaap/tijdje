@@ -325,12 +325,11 @@ impl SyncDialog {
     }
 
     /// Moves focus off an element that can no longer act: off a table
-    /// without day rows, to the first enabled button, and off a disabled
-    /// button, to the next enabled one.
+    /// without day rows, to the radio group, and off a disabled button, to
+    /// the next enabled one.
     fn fit_focus(&mut self) {
         if self.focus == SyncFocus::Table && self.day_rows().next().is_none() {
-            let first_button = self.enabled_buttons().next();
-            self.focus = first_button.map_or(SyncFocus::Range, SyncFocus::Button);
+            self.focus = SyncFocus::Range;
         }
         if let SyncFocus::Button(button) = self.focus
             && !self.is_enabled(button)

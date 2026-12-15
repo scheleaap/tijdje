@@ -259,7 +259,7 @@ fn enter_on_a_day_row_selects_a_day_outside_the_shown_day_list() {
 }
 
 #[test]
-fn a_range_change_moves_focus_from_the_table_to_cancel() {
+fn a_range_change_moves_focus_from_the_table_to_the_range() {
     // Given
     let mut app = app_with_focused_table_of_two_weeks();
 
@@ -267,5 +267,6 @@ fn a_range_change_moves_focus_from_the_table_to_cancel() {
     press(&mut app, KeyCode::Char('w'));
 
     // Then
-    assert_eq!(row_background(&mut app, " Cancel "), Color::Cyan);
+    assert_eq!(row_background(&mut app, "Selected week"), Color::Cyan);
+    assert_ne!(row_background(&mut app, " Cancel "), Color::Cyan);
 }
