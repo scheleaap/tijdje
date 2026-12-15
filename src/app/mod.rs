@@ -15,8 +15,8 @@ pub mod ports;
 mod radio_group;
 mod render;
 mod screen;
+mod sync_controller;
 mod sync_dialog;
-mod sync_requests;
 mod tracking;
 
 use std::path::PathBuf;
@@ -33,9 +33,9 @@ pub use focus::{Field, FieldFocus, Focus};
 use help::HelpWindow;
 use keys::GlobalKey;
 pub use period_types::NonWorkingType;
-use ports::{Clipboard, Clock, Moco, RequestId};
+use ports::{Clipboard, Clock, Moco};
 use screen::{Notification, ScreenContext, ScreenOutcome};
-use sync_dialog::{SyncDialog, SyncOutcome};
+use sync_controller::{SyncController, SyncEffect};
 use tracking::TrackingScreen;
 
 use crate::{
@@ -49,19 +49,14 @@ pub enum Outcome {
     Quit,
 }
 
-/// What `App` has open over the Tracking screen: an app-wide dialog, the
-/// Sync dialog or help. It has the keyboard; without one, the Tracking
-/// screen has it.
+/// What `App` has open over the Tracking screen besides the Sync dialog: an
+/// app-wide dialog or help. It has the keyboard; without one, and without
+/// the Sync dialog, the Tracking screen has it.
 enum Overlay {
     None,
     Dialog(Dialog<FlowAction>),
-    Sync(SyncDialog),
     Help(HelpWindow),
 }
-
-/// What F5 shows instead of the Sync dialog without Moco credentials.
-const MISSING_MOCO_CREDENTIALS: &str =
-    "Moco sync needs TIJDJE_MOCO_ACCOUNT and TIJDJE_MOCO_API_KEY";
 
 pub struct App {
     /// The contents of the open file, with undo/redo and what changed in this
@@ -70,11 +65,8 @@ pub struct App {
     /// Checking all days before saving or quitting, saving and quitting.
     flow: CheckFlow,
     clipboard: FieldClipboard,
-    /// Where requests to Moco go; without it, F5 says the credentials to
-    /// reach Moco are missing.
-    moco: Option<Box<dyn Moco>>,
-    /// The ID of the latest request to Moco.
-    last_request: RequestId,
+    /// The Sync dialog, while open, and the requests to Moco it makes.
+    sync: SyncController,
     /// Where today comes from; injected so tests can fake it.
     clock: Box<dyn Clock>,
     /// The clock's date as last read, so a frame or key press uses one date
@@ -111,8 +103,7 @@ impl App {
             doc: Document::new(timesheet),
             flow: CheckFlow::new(storage),
             clipboard: FieldClipboard::new(),
-            moco: None,
-            last_request: RequestId::default(),
+            sync: SyncController::default(),
             clock,
             today,
             notification: Notification::default(),
@@ -152,17 +143,13 @@ impl App {
     /// Sends requests to Moco to `moco`; without it, F5 only says that the
     /// credentials to reach Moco are missing.
     pub fn set_moco(&mut self, moco: Box<dyn Moco>) {
-        self.moco = Some(moco);
+        self.sync.set_moco(moco);
     }
 
     /// Returns how often the event queue must tick: fast while a spinner
     /// animates.
     pub fn tick_rate(&self) -> TickRate {
-        if self.overlay.sync().is_some_and(SyncDialog::is_waiting) {
-            TickRate::Fast
-        } else {
-            TickRate::Slow
-        }
+        self.sync.tick_rate()
     }
 
     /// Reads today from the clock again, so balances, warnings and checks
@@ -193,46 +180,30 @@ impl App {
             AppEvent::Key(key) => self.handle_key(key),
             event => {
                 self.refresh_today();
-                self.handle_background_event(event);
+                self.sync
+                    .handle_event(event, self.doc.timesheet(), self.today);
                 Outcome::Continue
             }
         }
     }
 
-    /// Handles an event other than a key.
-    fn handle_background_event(&mut self, event: AppEvent) {
-        match event {
-            AppEvent::Tick => {
-                if let Some(sync) = self.overlay.sync_mut() {
-                    sync.tick();
-                }
-            }
-            AppEvent::BookedActivities {
-                request,
-                activities,
-            } => self.receive_booked(request, activities.as_deref()),
-            AppEvent::DayWritten { request, result } => self.receive_written(request, result),
-            AppEvent::Key(_) | AppEvent::Resize => {}
-        }
-    }
-
     /// Runs the steps every key needs, then hands the key to whoever has the
-    /// keyboard: the overlay or else the Tracking screen.
+    /// keyboard: the Sync dialog, the overlay or else the Tracking screen.
     fn dispatch_key(&mut self, key: KeyEvent) -> Outcome {
         // The date may have changed while waiting for this key.
         self.refresh_today();
         self.notification.clear();
         self.tracking.clear_highlight();
+        if self.sync.is_open() {
+            let effect = self.sync.handle_key(key);
+            self.carry_out_sync(effect);
+            return Outcome::Continue;
+        }
         match &mut self.overlay {
             Overlay::Dialog(dialog) => match dialog.handle_key(key, FlowAction::Cancel) {
                 Some(action) => self.run_dialog_action(action),
                 None => Outcome::Continue,
             },
-            Overlay::Sync(sync) => {
-                let outcome = sync.handle_key(key);
-                self.carry_out_sync(outcome);
-                Outcome::Continue
-            }
             Overlay::Help(help) => {
                 if help.handle_key(key) {
                     self.overlay = Overlay::None;
@@ -288,7 +259,23 @@ impl App {
             GlobalKey::Undo => self.step_through_history(Document::undo, "Nothing to undo"),
             GlobalKey::Redo => self.step_through_history(Document::redo, "Nothing to redo"),
             GlobalKey::Help => self.open_overlay(Overlay::Help(HelpWindow::default())),
-            GlobalKey::Sync => self.open_sync_dialog(),
+            GlobalKey::Sync => {
+                let effect = self.sync.open(self.selected_day());
+                self.carry_out_sync(effect);
+                Outcome::Continue
+            }
+        }
+    }
+
+    /// Carries out what the Sync controller asks for.
+    fn carry_out_sync(&mut self, effect: SyncEffect) {
+        match effect {
+            SyncEffect::None => {}
+            SyncEffect::Notify(text) => self.notification.show(text),
+            SyncEffect::GoTo(date) => {
+                let (tracking, mut cx) = self.tracking_with_context();
+                tracking.go_to_day(date, &mut cx);
+            }
         }
     }
 

@@ -43,10 +43,11 @@ impl App {
             render_notification(frame, main, text);
         }
         self.tracking.render_dialog(frame);
-        match &self.overlay {
-            Overlay::Dialog(dialog) => render_dialog(frame, dialog, Some(dialog.selected), None),
-            Overlay::Sync(sync) => render_sync_dialog(frame, sync),
-            Overlay::None | Overlay::Help(_) => {}
+        if let Overlay::Dialog(dialog) = &self.overlay {
+            render_dialog(frame, dialog, Some(dialog.selected), None);
+        }
+        if let Some(sync) = self.sync.dialog() {
+            render_sync_dialog(frame, sync);
         }
     }
 }
