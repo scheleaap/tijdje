@@ -10,12 +10,12 @@ use ratatui::{
 
 use super::{
     dialogs::{button_row, centered, render_dialog_frame},
-    style::{CHOSEN_RADIO, DIALOG, DIALOG_TITLE, RADIO, SHADOW_OFFSET, fit, to_u16},
+    style::{CHOSEN_RADIO, DIALOG, DIALOG_TITLE, RADIO, SELECTED, SHADOW_OFFSET, fit, to_u16},
 };
 use crate::{
     app::{
         radio_group::RadioGroup,
-        sync_dialog::{Comparison, SyncDialog},
+        sync_dialog::{Comparison, SHOWN_DAY_ROWS, SyncDialog},
     },
     domain::{ComparedDay, DayComparison, Minutes, calendar},
 };
@@ -23,8 +23,8 @@ use crate::{
 const TITLE: &str = " Sync with Moco ";
 /// The dialog's width: room for a day, its times or a reason.
 const WIDTH: usize = 54;
-/// The table's height in rows: about a week and a half of days.
-const TABLE_ROWS: usize = 6;
+/// The table's height in rows: the column headers and the day rows.
+const TABLE_ROWS: usize = 1 + SHOWN_DAY_ROWS;
 /// The margin, the frame, the blank lines around the table and the buttons.
 const CHROME_ROWS: usize = 2 + 2 + 2 + 1;
 /// The frames of the spinner, one per tick.
@@ -47,7 +47,7 @@ pub(in crate::app) fn render_sync_dialog(frame: &mut Frame, dialog: &SyncDialog)
 
     let mut lines = radios;
     lines.push(Line::raw(""));
-    let mut table = table_lines(&dialog.comparison, usize::from(inner.width));
+    let mut table = table_lines(dialog, usize::from(inner.width));
     table.resize(TABLE_ROWS, Line::raw(""));
     lines.extend(table);
     lines.push(Line::raw(""));
@@ -55,18 +55,26 @@ pub(in crate::app) fn render_sync_dialog(frame: &mut Frame, dialog: &SyncDialog)
     frame.render_widget(Paragraph::new(lines).style(DIALOG), inner);
 }
 
-/// Returns the table's lines for `comparison`, `width` cells wide: a
-/// spinner while comparing, "No differences" without days to show, or else
-/// the column headers and a row per day.
-fn table_lines(comparison: &Comparison, width: usize) -> Vec<Line<'static>> {
-    match comparison {
+/// Returns the table's lines for `dialog`, `width` cells wide: a spinner
+/// while comparing, "No differences" without days to show, or else the
+/// column headers and the day rows in view, the focused one in the
+/// selection colors.
+fn table_lines(dialog: &SyncDialog, width: usize) -> Vec<Line<'static>> {
+    match &dialog.comparison {
         Comparison::Comparing { ticks, .. } => vec![Line::raw(format!(
             "{} Comparing with Moco…",
             SPINNER[ticks % SPINNER.len()]
         ))],
         Comparison::Compared(days) if days.is_empty() => vec![Line::raw("No differences")],
-        Comparison::Compared(days) => std::iter::once(header_line())
-            .chain(days.iter().map(|day| Line::raw(fit(&day_row(day), width))))
+        Comparison::Compared(_) => std::iter::once(header_line())
+            .chain(dialog.shown_day_rows().map(|(i, day)| {
+                let style = if dialog.focused_row() == Some(i) {
+                    SELECTED
+                } else {
+                    DIALOG
+                };
+                Line::styled(fit(&day_row(day), width), style)
+            }))
             .collect(),
     }
 }

@@ -340,7 +340,7 @@ impl TrackingScreen {
     /// Leaves the selected day for `date` like other day navigation. If
     /// `date` isn't in the day list as last shown, the list is laid out
     /// afresh around it, as on startup, instead of scrolling there.
-    fn go_to_day(&mut self, date: Date, cx: &mut ScreenContext) {
+    pub(super) fn go_to_day(&mut self, date: Date, cx: &mut ScreenContext) {
         let visible = self.viewport.shows_day(date);
         self.leave_day_for(date, cx);
         if !visible && self.selected_day() == date {
