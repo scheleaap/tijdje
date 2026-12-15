@@ -4,10 +4,14 @@
 
 use std::{iter, net::TcpListener, time::Duration};
 
-use httpmock::{Method::GET, MockServer};
+use httpmock::{
+    Method::{DELETE, GET, POST, PUT},
+    MockServer,
+};
 use jiff::civil::date;
+use serde::Serialize;
 use tijdje::{
-    domain::{BookedActivity, SyncRange},
+    domain::{ActivityWrite, BookedActivity, SyncRange},
     events::{AppEvent, EventQueue, TickRate},
     moco::{
         MOCO_PROJECT_ID, MOCO_TASK_ID, Moco, RequestId,
@@ -360,5 +364,228 @@ fn an_unexpected_answer_says_so() {
         error.0.starts_with("Moco sent an unexpected answer: "),
         "{}",
         error.0
+    );
+}
+
+/// The exact body Tijdje sends to `POST /activities`.
+#[derive(Serialize)]
+struct CreateBody {
+    date: &'static str,
+    project_id: u64,
+    task_id: u64,
+    seconds: i64,
+}
+
+#[test]
+fn a_create_posts_the_date_project_task_and_seconds_without_a_description() {
+    // Given
+    let server = MockServer::start();
+    let create = server.mock(|when, then| {
+        when.method(POST)
+            .path("/activities")
+            .header("Authorization", format!("Token token={API_KEY}"))
+            .json_body_obj(&CreateBody {
+                date: "2026-11-11",
+                project_id: MOCO_PROJECT_ID,
+                task_id: MOCO_TASK_ID,
+                seconds: 27_000,
+            });
+        then.status(200)
+            .header("Content-Type", "application/json")
+            .body(activity_json(7_770_003, "2026-11-11", 27_000));
+    });
+
+    // When
+    let result = client(&server).write_day(&[ActivityWrite::Create {
+        date: date(2026, 11, 11),
+        seconds: 27_000,
+    }]);
+
+    // Then
+    create.assert();
+    assert_eq!(result, Ok(()));
+}
+
+/// The exact body Tijdje sends to `PUT /activities/{id}`.
+#[derive(Serialize)]
+struct UpdateBody {
+    seconds: i64,
+}
+
+#[test]
+fn an_update_puts_only_the_seconds_and_the_deletes_follow_in_order() {
+    // Given
+    let server = MockServer::start();
+    let update = server.mock(|when, then| {
+        when.method(PUT)
+            .path("/activities/7770001")
+            .header("Authorization", format!("Token token={API_KEY}"))
+            .json_body_obj(&UpdateBody { seconds: 27_000 });
+        then.status(200)
+            .header("Content-Type", "application/json")
+            .body(activity_json(7_770_001, "2026-11-11", 27_000));
+    });
+    let delete = server.mock(|when, then| {
+        when.method(DELETE)
+            .path("/activities/7770002")
+            .header("Authorization", format!("Token token={API_KEY}"));
+        then.status(204);
+    });
+
+    // When
+    let result = client(&server).write_day(&[
+        ActivityWrite::Update {
+            id: 7_770_001,
+            seconds: 27_000,
+        },
+        ActivityWrite::Delete { id: 7_770_002 },
+    ]);
+
+    // Then
+    update.assert();
+    delete.assert();
+    assert_eq!(result, Ok(()));
+}
+
+#[test]
+fn a_day_stops_at_its_first_failed_write_and_reports_it() {
+    // Given
+    let server = MockServer::start();
+    let failing = server.mock(|when, then| {
+        when.method(DELETE).path("/activities/1");
+        then.status(500);
+    });
+    let skipped = server.mock(|when, then| {
+        when.method(DELETE).path("/activities/2");
+        then.status(204);
+    });
+
+    // When
+    let result = client(&server).write_day(&[
+        ActivityWrite::Delete { id: 1 },
+        ActivityWrite::Delete { id: 2 },
+    ]);
+
+    // Then
+    failing.assert();
+    skipped.assert_calls(0);
+    assert_eq!(result.unwrap_err().0, "Moco answered with HTTP status 500");
+}
+
+/// Returns the error message of a day's write to `server`, which answers
+/// with `status` and the JSON `body`.
+fn write_message(status: u16, body: &str) -> String {
+    let server = MockServer::start();
+    server.mock(|when, then| {
+        when.any_request();
+        then.status(status)
+            .header("Content-Type", "application/json")
+            .body(body);
+    });
+    client(&server)
+        .write_day(&[ActivityWrite::Update {
+            id: 7_770_001,
+            seconds: 3600,
+        }])
+        .unwrap_err()
+        .0
+}
+
+#[test]
+fn a_refused_write_gives_moco_s_errors_from_an_array() {
+    // When
+    let message = write_message(422, r#"{"errors": ["Name can't be blank"]}"#);
+
+    // Then
+    assert_eq!(message, "Moco refused: Name can't be blank");
+}
+
+#[test]
+fn a_refused_write_gives_moco_s_errors_by_field() {
+    // When
+    let message = write_message(
+        422,
+        r#"{"errors": {"date": ["is locked", "is billed"], "seconds": "is invalid"}}"#,
+    );
+
+    // Then
+    assert_eq!(
+        message,
+        "Moco refused: date: is locked, is billed; seconds: is invalid"
+    );
+}
+
+#[test]
+fn a_refused_write_gives_moco_s_message() {
+    // When
+    let message = write_message(422, r#"{"message": "Invalid payload"}"#);
+
+    // Then
+    assert_eq!(message, "Moco refused: Invalid payload");
+}
+
+#[test]
+fn a_write_with_a_rejected_api_key_says_to_check_it() {
+    // When
+    let message = write_message(401, r#"{"message": "Unauthorized"}"#);
+
+    // Then
+    assert_eq!(message, "Moco rejected the API key in TIJDJE_MOCO_API_KEY");
+}
+
+#[test]
+fn a_write_at_the_rate_limit_says_to_try_again_later() {
+    // When
+    let message = write_message(429, r#"{"message": "Too Many Requests"}"#);
+
+    // Then
+    assert_eq!(message, "Too many requests to Moco: try again in a minute");
+}
+
+#[test]
+fn a_slow_write_times_out() {
+    // Given
+    let server = MockServer::start();
+    server.mock(|when, then| {
+        when.any_request();
+        then.status(204).delay(Duration::from_millis(500));
+    });
+    let client = MocoClient::with_base_url(&server.base_url(), API_KEY, Duration::from_millis(50));
+
+    // When
+    let error = client
+        .write_day(&[ActivityWrite::Delete { id: 7_770_001 }])
+        .unwrap_err();
+
+    // Then
+    assert_eq!(error.0, "Moco did not answer in time");
+}
+
+#[test]
+fn a_day_written_through_the_port_posts_its_result_to_the_event_queue() {
+    // Given
+    let server = MockServer::start();
+    let delete = server.mock(|when, then| {
+        when.method(DELETE).path("/activities/42");
+        then.status(204);
+    });
+    let mut queue = EventQueue::new();
+    let mut moco = HttpMoco::new(client(&server), queue.sender());
+    let request = RequestId::default().next();
+
+    // When
+    moco.write_day(request, vec![ActivityWrite::Delete { id: 42 }]);
+
+    // Then
+    let event = iter::repeat_with(|| queue.next(TickRate::Fast).unwrap())
+        .take(50)
+        .find(|event| *event != AppEvent::Tick);
+    delete.assert();
+    assert_eq!(
+        event,
+        Some(AppEvent::DayWritten {
+            request,
+            result: Ok(()),
+        })
     );
 }

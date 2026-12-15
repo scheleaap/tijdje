@@ -1,11 +1,11 @@
 //! The production [`super::Moco`]: Moco's HTTP API, reached with a blocking
 //! client.
 
-use std::{iter, thread, time::Duration};
+use std::{collections::BTreeMap, iter, thread, time::Duration};
 
 use jiff::civil::Date;
-use serde::{Deserialize, de::DeserializeOwned};
-use ureq::{RequestBuilder, typestate::WithoutBody};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use ureq::{Body, RequestBuilder, http::Response, typestate::WithoutBody};
 
 use super::{MOCO_PROJECT_ID, MOCO_TASK_ID, Moco, MocoCredentials, MocoError, RequestId};
 use crate::{
@@ -45,6 +45,23 @@ impl From<Activity> for BookedActivity {
     }
 }
 
+/// The body of `POST /activities`: without a description, so Moco leaves it
+/// empty.
+#[derive(Serialize)]
+struct NewActivity {
+    date: Date,
+    project_id: u64,
+    task_id: u64,
+    seconds: i64,
+}
+
+/// The body of `PUT /activities/{id}`: only the duration, so Moco keeps the
+/// other fields, the description among them.
+#[derive(Serialize)]
+struct DurationChange {
+    seconds: i64,
+}
+
 /// How long a request to Moco may take before it fails, so a hanging Moco
 /// doesn't keep the Sync dialog's spinner going for long.
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -78,14 +95,12 @@ impl Moco for HttpMoco {
         });
     }
 
-    /// Not implemented yet: reports every day write as failed.
-    fn write_day(&mut self, request: RequestId, _writes: Vec<ActivityWrite>) {
-        // Without a queue, the app has quit and nobody waits for it.
-        self.sender.send(AppEvent::DayWritten {
-            request,
-            result: Err(MocoError(
-                "Writing to Moco is not implemented yet".to_owned(),
-            )),
+    fn write_day(&mut self, request: RequestId, writes: Vec<ActivityWrite>) {
+        let (client, sender) = (self.client.clone(), self.sender.clone());
+        thread::spawn(move || {
+            let result = client.write_day(&writes);
+            // Without a queue, the app has quit and nobody waits for it.
+            sender.send(AppEvent::DayWritten { request, result })
         });
     }
 }
@@ -147,13 +162,49 @@ impl MocoClient {
             })
     }
 
+    /// Makes `writes`, one day's reconcile decision, in order, stopping at
+    /// the first that fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the first failed write could not be made.
+    pub fn write_day(&self, writes: &[ActivityWrite]) -> Result<(), MocoError> {
+        writes.iter().try_for_each(|write| self.write(write))
+    }
+
+    /// Makes `write` with one request.
+    fn write(&self, write: &ActivityWrite) -> Result<(), MocoError> {
+        let response = match *write {
+            ActivityWrite::Create { date, seconds } => self
+                .authorized(self.agent.post(self.url("activities")))
+                .send_json(NewActivity {
+                    date,
+                    project_id: MOCO_PROJECT_ID,
+                    task_id: MOCO_TASK_ID,
+                    seconds,
+                }),
+            ActivityWrite::Update { id, seconds } => self
+                .authorized(self.agent.put(self.url(&format!("activities/{id}"))))
+                .send_json(DurationChange { seconds }),
+            ActivityWrite::Delete { id } => self
+                .authorized(self.agent.delete(self.url(&format!("activities/{id}"))))
+                .call(),
+        };
+        check_status(&mut response.map_err(transport_error)?)
+    }
+
+    /// Returns the URL of `path`, relative to the base URL.
+    fn url(&self, path: &str) -> String {
+        format!("{}/{path}", self.base_url)
+    }
+
     /// Returns an authorized `GET` of `path`, relative to the base URL.
     fn get(&self, path: &str) -> RequestBuilder<WithoutBody> {
-        self.authorized(self.agent.get(format!("{}/{path}", self.base_url)))
+        self.authorized(self.agent.get(self.url(path)))
     }
 
     /// Returns `request` with the API key.
-    fn authorized(&self, request: RequestBuilder<WithoutBody>) -> RequestBuilder<WithoutBody> {
+    fn authorized<B>(&self, request: RequestBuilder<B>) -> RequestBuilder<B> {
         request.header("Authorization", &self.authorization)
     }
 
@@ -163,7 +214,7 @@ impl MocoClient {
         request: RequestBuilder<WithoutBody>,
     ) -> Result<Page<T>, MocoError> {
         let mut response = request.call().map_err(transport_error)?;
-        check_status(response.status().as_u16())?;
+        check_status(&mut response)?;
         let next = response
             .headers()
             .get("Link")
@@ -174,19 +225,82 @@ impl MocoClient {
     }
 }
 
-/// Returns the error for a response with `status`, if it is not a success.
-fn check_status(status: u16) -> Result<(), MocoError> {
-    match status {
+/// Returns the error for `response`, if its status is not a success.
+fn check_status(response: &mut Response<Body>) -> Result<(), MocoError> {
+    match response.status().as_u16() {
         200..=299 => Ok(()),
         401 | 403 => Err(MocoError(
             "Moco rejected the API key in TIJDJE_MOCO_API_KEY".to_owned(),
         )),
+        422 => Err(refusal(response.body_mut())),
         429 => Err(MocoError(
             "Too many requests to Moco: try again in a minute".to_owned(),
         )),
-        _ => Err(MocoError(format!(
+        status => Err(MocoError(format!(
             "Moco answered with HTTP status {status}"
         ))),
+    }
+}
+
+/// The body of a 422 response, in one of the shapes Moco documents.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Refusal {
+    Errors { errors: Errors },
+    Message { message: String },
+}
+
+/// Moco's validation errors: a list of messages, or messages by field.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Errors {
+    List(Vec<String>),
+    ByField(BTreeMap<String, FieldErrors>),
+}
+
+/// The validation errors of one field.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum FieldErrors {
+    One(String),
+    Many(Vec<String>),
+}
+
+/// Returns the error for a 422 response with `body`: Moco's own message,
+/// e.g. that the day is locked or the activity is billed.
+fn refusal(body: &mut Body) -> MocoError {
+    body.read_json::<Refusal>()
+        .map(|refusal| MocoError(format!("Moco refused: {}", refusal.reason())))
+        .unwrap_or_else(transport_error)
+}
+
+impl Refusal {
+    /// Returns Moco's reason as one line; errors by field are in field
+    /// order.
+    fn reason(self) -> String {
+        match self {
+            Self::Message { message } => message,
+            Self::Errors {
+                errors: Errors::List(messages),
+            } => messages.join("; "),
+            Self::Errors {
+                errors: Errors::ByField(fields),
+            } => fields
+                .into_iter()
+                .map(|(field, errors)| format!("{field}: {}", errors.joined()))
+                .collect::<Vec<_>>()
+                .join("; "),
+        }
+    }
+}
+
+impl FieldErrors {
+    /// Returns the field's messages as one phrase.
+    fn joined(self) -> String {
+        match self {
+            Self::One(message) => message,
+            Self::Many(messages) => messages.join(", "),
+        }
     }
 }
 
