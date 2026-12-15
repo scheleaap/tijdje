@@ -221,11 +221,12 @@ impl SyncDialog {
     /// radio group or move the table's selection, ←/→ move between buttons,
     /// Enter presses the focused button (the default button in the radio
     /// group) or goes to the selected row's day, a hotkey chooses a range or
-    /// presses a button, and Esc cancels. Keys with modifiers do nothing.
+    /// presses a button, and Esc cancels like Cancel. Keys with modifiers do
+    /// nothing.
     pub fn handle_key(&mut self, key: KeyEvent) -> SyncOutcome {
         match (key.code, self.focus) {
             _ if Modifiers::of(key) != Modifiers::None => SyncOutcome::Open,
-            (KeyCode::Esc, _) => SyncOutcome::Close,
+            (KeyCode::Esc, _) => self.cancel(),
             (KeyCode::Tab, _) => self.tab(1),
             (KeyCode::BackTab, _) => self.tab(-1),
             (KeyCode::Up, SyncFocus::Range) => self.change_range(RadioGroup::choose_previous),
@@ -393,7 +394,20 @@ impl SyncDialog {
             _ if !self.is_enabled(button) => SyncOutcome::Open,
             SyncButton::Synchronize => self.start_sync(),
             SyncButton::Retry => SyncOutcome::Compare,
-            SyncButton::Cancel => SyncOutcome::Close,
+            SyncButton::Cancel => self.cancel(),
+        }
+    }
+
+    /// Returns closing the dialog, unless a sync runs: then stops it after
+    /// the day being written, and the dialog stays open to show how that
+    /// day went.
+    fn cancel(&mut self) -> SyncOutcome {
+        match &mut self.sync {
+            Some(sync) if !sync.is_done() => {
+                sync.stop();
+                SyncOutcome::Open
+            }
+            _ => SyncOutcome::Close,
         }
     }
 }

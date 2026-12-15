@@ -264,18 +264,74 @@ fn during_the_sync_enter_on_the_table_does_not_go_to_the_day() {
     assert!(rows_of(&mut app).join("\n").contains("Sync with Moco"));
 }
 
+/// Whether the Sync dialog is open.
+fn shows_dialog(app: &mut App) -> bool {
+    rows_of(app).join("\n").contains("Sync with Moco")
+}
+
 #[test]
-fn esc_during_the_sync_stops_after_the_current_day() {
+fn esc_during_the_sync_keeps_the_dialog_open_while_the_current_day_is_written() {
     // Given
-    let (mut app, moco) = syncing_app();
+    let (mut app, _moco) = syncing_app();
 
     // When
     press(&mut app, KeyCode::Esc);
+
+    // Then
+    assert!(shows_dialog(&mut app));
+    let rows = rows_of(&mut app);
+    assert!(row_containing(&rows, "ma  9 nov │").contains('⠋'));
+    assert!(rows.join("\n").contains(" Cancel "));
+}
+
+#[test]
+fn esc_during_the_sync_stops_after_the_current_day_and_offers_close() {
+    // Given
+    let (mut app, moco) = syncing_app();
+    press(&mut app, KeyCode::Esc);
+
+    // When
     answer(&mut app, &moco, Ok(()));
 
     // Then
     assert_eq!(moco.writes().len(), 1);
-    assert!(!rows_of(&mut app).join("\n").contains("Sync with Moco"));
+    let rows = rows_of(&mut app);
+    assert!(row_containing(&rows, "ma  9 nov │").contains('✓'));
+    assert!(!row_containing(&rows, "di 10 nov │").contains('⠋'));
+    assert!(rows.join("\n").contains(" Close "), "{rows:#?}");
+    assert_eq!(app.tick_rate(), TickRate::Slow);
+}
+
+#[test]
+fn cancel_during_the_sync_stops_after_the_current_day() {
+    // Given
+    let (mut app, moco) = syncing_app();
+    press(&mut app, KeyCode::Char('c'));
+
+    // When
+    answer(&mut app, &moco, Err(MocoError("Locked".to_owned())));
+
+    // Then
+    assert_eq!(moco.writes().len(), 1);
+    let rows = rows_of(&mut app);
+    assert!(row_containing(&rows, "ma  9 nov │").contains('✗'));
+    assert!(rows.join("\n").contains(" Close "), "{rows:#?}");
+}
+
+#[test]
+fn esc_after_a_stopped_sync_closes_the_dialog() {
+    // Given
+    let (mut app, moco) = syncing_app();
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Esc);
+    assert!(shows_dialog(&mut app));
+    answer(&mut app, &moco, Ok(()));
+
+    // When
+    press(&mut app, KeyCode::Esc);
+
+    // Then
+    assert!(!shows_dialog(&mut app));
 }
 
 #[test]

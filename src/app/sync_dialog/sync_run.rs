@@ -23,6 +23,8 @@ pub(in crate::app) enum WriteStatus {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct SyncRun {
     statuses: Vec<Option<WriteStatus>>,
+    /// Whether the sync was stopped: no further day is written.
+    stopped: bool,
     /// The clock ticks since the sync started, to animate the spinner.
     pub ticks: usize,
 }
@@ -40,7 +42,11 @@ impl SyncRun {
                 DayComparison::Excluded { .. } => None,
             })
             .collect();
-        Self { statuses, ticks: 0 }
+        Self {
+            statuses,
+            stopped: false,
+            ticks: 0,
+        }
     }
 
     /// Returns the status of the compared day at `index`; `None` for an
@@ -49,13 +55,20 @@ impl SyncRun {
         self.statuses.get(index).and_then(Option::as_ref)
     }
 
+    /// Stops the sync: the day being written finishes, but no further day
+    /// is written.
+    pub fn stop(&mut self) {
+        self.stopped = true;
+    }
+
     /// Marks the next pending day as written by `request` and returns its
-    /// writes; `None` once no day is pending.
+    /// writes; `None` once no day is pending or the sync was stopped.
     pub fn write_next(&mut self, request: RequestId) -> Option<Vec<ActivityWrite>> {
         let next = self
             .statuses
             .iter_mut()
             .flatten()
+            .filter(|_| !self.stopped)
             .find(|status| matches!(status, WriteStatus::Pending(_)))?;
         match std::mem::replace(next, WriteStatus::Writing(request)) {
             WriteStatus::Pending(writes) => Some(writes),
@@ -85,11 +98,12 @@ impl SyncRun {
             .any(|status| matches!(status, WriteStatus::Writing(_)))
     }
 
-    /// Whether every sync difference has been written or failed.
+    /// Whether the sync is over: every sync difference has been written or
+    /// failed, or the sync was stopped and no day is being written.
     pub fn is_done(&self) -> bool {
-        self.statuses
-            .iter()
-            .flatten()
-            .all(|status| matches!(status, WriteStatus::Written | WriteStatus::Failed(_)))
+        let finished = |status: &WriteStatus| {
+            matches!(status, WriteStatus::Written | WriteStatus::Failed(_))
+        };
+        !self.is_writing() && (self.stopped || self.statuses.iter().flatten().all(finished))
     }
 }

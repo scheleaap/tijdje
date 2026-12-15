@@ -17,4 +17,4 @@
 
 ## Comments
 
-- 2026-12-15: Esc/Cancel during the sync must not close the dialog right away (Q43). The dialog stays open until the current day's write finishes, shows its ✓/✗, writes no further days, and then offers Close. To be fixed in the code-review round.
+- 2026-12-15: Esc/Cancel during the sync must not close the dialog right away (Q43). The dialog stays open until the current day's write finishes, shows its ✓/✗, writes no further days, and then offers Close. Resolved in the code-review round.

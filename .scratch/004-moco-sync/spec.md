@@ -76,7 +76,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 43. As a consultant, I want each row to show a spinner while its day is synced, then ✓ or ✗ with Moco's message, so that I see progress and failures per day.
 44. As a consultant, I want a day Moco refuses (e.g. locked or billed, 422) to show ✗ and not be retried automatically, so that the sync never loops.
 45. As a consultant, I want the range, Synchronize and Enter on the list to be locked during the sync, so that nothing changes under a running sync.
-46. As a consultant, I want Esc or Cancel during the sync to stop after the current request, so that I can interrupt safely.
+46. As a consultant, I want Esc or Cancel during the sync to stop after the current day, with the dialog open until that day shows its ✓ or ✗, so that I can interrupt safely and see how far the sync got.
 47. As a consultant, I want Cancel to become Close when the sync is done, so that the label says what happens.
 48. As a consultant, I want Esc to work like Cancel/Close at all times, so that Esc always gets me out.
 49. As a consultant, I want hotkeys s for Synchronize, r for Retry and c for Cancel/Close, without Alt, so that the dialog follows the UI guidelines for dialogs without input fields.
