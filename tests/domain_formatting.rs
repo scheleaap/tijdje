@@ -62,14 +62,18 @@ fn adding_minutes_to_a_time_stays_within_the_day() {
 }
 
 #[test]
-fn seconds_format_as_hours_and_minutes_when_whole_minutes() {
-    assert_eq!(Seconds(3600).format_clock(), "1:00");
-    assert_eq!(Seconds(2400).format_clock(), "0:40");
-    assert_eq!(Seconds(36_000 + 300).format_clock(), "10:05");
+fn seconds_format_as_a_duration_when_whole_minutes() {
+    assert_eq!(Seconds(3600).format_duration(), "1h00m");
+    assert_eq!(Seconds(2400).format_duration(), "40m");
+    assert_eq!(Seconds(36_000 + 300).format_duration(), "10h05m");
+    assert_eq!(Seconds(0).format_duration(), "0m");
 }
 
 #[test]
-fn seconds_format_with_seconds_when_not_whole_minutes() {
-    assert_eq!(Seconds(7199).format_clock(), "1:59:59");
-    assert_eq!(Seconds(29).format_clock(), "0:00:29");
+fn seconds_format_as_a_duration_with_seconds_when_not_whole_minutes() {
+    assert_eq!(Seconds(4788).format_duration(), "1h19m48s");
+    assert_eq!(Seconds(7199).format_duration(), "1h59m59s");
+    assert_eq!(Seconds(2405).format_duration(), "40m05s");
+    assert_eq!(Seconds(29).format_duration(), "0m29s");
+    assert_eq!(Seconds(-4788).format_duration(), "-1h19m48s");
 }

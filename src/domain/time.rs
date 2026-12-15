@@ -122,15 +122,16 @@ impl Sum for Minutes {
 pub struct Seconds(pub i64);
 
 impl Seconds {
-    /// Formats the duration like `1:05`, or `1:05:30` when it is not a
-    /// whole number of minutes.
-    pub fn format_clock(self) -> String {
+    /// Formats the duration as [`Minutes::format_duration`] does, like
+    /// `1h05m`, with its seconds when it is not a whole number of minutes,
+    /// like `1h05m30s`.
+    pub fn format_duration(self) -> String {
         let sign = if self.0 < 0 { "-" } else { "" };
         let abs = self.0.unsigned_abs();
-        let (hours, minutes, seconds) = (abs / 3600, abs / 60 % 60, abs % 60);
-        match seconds {
-            0 => format!("{sign}{hours}:{minutes:02}"),
-            _ => format!("{sign}{hours}:{minutes:02}:{seconds:02}"),
+        let minutes = Minutes(i32::try_from(abs / 60).unwrap_or(i32::MAX)).format_duration();
+        match abs % 60 {
+            0 => format!("{sign}{minutes}"),
+            seconds => format!("{sign}{minutes}{seconds:02}s"),
         }
     }
 }

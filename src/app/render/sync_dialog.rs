@@ -35,8 +35,8 @@ const WIDTH: usize = 54;
 const TABLE_ROWS: usize = 1 + SHOWN_DAY_ROWS;
 /// The margin and the frame, above and below.
 const CHROME_ROWS: usize = 2 + 2;
-/// The width of the Tijdje and Moco columns: enough for `10h00m`, and for
-/// `10:00` unless it has seconds.
+/// The width of the Tijdje and Moco columns: enough for `10h00m`; a Moco
+/// time with seconds, like `1h19m48s`, takes more and shifts its sync status.
 const TIME_WIDTH: usize = 6;
 /// The width of a padded Dutch date, e.g. `ma  9 nov`.
 const DAY_WIDTH: usize = 9;
@@ -134,7 +134,7 @@ fn day_row(day: &ComparedDay) -> String {
         DayComparison::Differs { worked, booked } => format!(
             "{date}{COLUMN_SEPARATOR}{:>TIME_WIDTH$}{COLUMN_SEPARATOR}{:>TIME_WIDTH$}",
             worked.format_duration(),
-            booked.format_clock()
+            booked.format_duration()
         ),
         DayComparison::Excluded { reason } => format!("{date}{COLUMN_SEPARATOR}{reason}"),
     }

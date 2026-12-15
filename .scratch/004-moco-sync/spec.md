@@ -43,7 +43,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 19. As a consultant, I want the comparison to use Tijdje's in-memory timesheet, including unsaved changes, so that I sync what I see.
 20. As a consultant, I want only periods whose project is "Otto" (trimmed, ignoring case) to count, so that other projects are not booked on the Otto task.
 21. As a consultant, I want only my own Moco activities on the Otto project and task to count as booked time, so that other tasks and colleagues are ignored.
-22. As a consultant, I want worked time and booked time compared exactly, booked seconds against worked minutes × 60, with the Moco column as h:mm, or h:mm:ss when not a whole minute, so that Moco matches Tijdje to the second.
+22. As a consultant, I want worked time and booked time compared exactly, booked seconds against worked minutes × 60, with both columns in the same duration format, like `1h20m`, and the Moco column with seconds when not a whole minute, like `1h19m48s`, so that Moco matches Tijdje to the second.
 23. As a consultant, I want Synchronize to be enabled once the comparison finds at least one sync difference, so that I can act on it.
 
 ### The list
