@@ -21,7 +21,7 @@ const DIALOG_MARGIN: (u16, u16) = (2, 1);
 /// A button's padding on both sides plus the gap to the next button.
 const BUTTON_EXTRA_WIDTH: usize = 4;
 /// The outer margin on both sides, and the frame with its padding.
-const DIALOG_CHROME_WIDTH: usize = 2 * DIALOG_MARGIN.0 as usize + 4;
+pub(super) const DIALOG_CHROME_WIDTH: usize = 2 * DIALOG_MARGIN.0 as usize + 4;
 
 /// A dialog's input field, shown below its message.
 pub(in crate::app) struct DialogInput<'a> {
@@ -189,7 +189,7 @@ pub(super) fn render_notification(frame: &mut Frame, main: Rect, text: &str) {
 }
 
 /// Wraps `text` at spaces into lines of at most `width` cells.
-fn wrap(text: &str, width: usize) -> Vec<String> {
+pub(super) fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines = vec![String::new()];
     for word in text.split(' ') {
         let line = lines.last_mut().expect("starts with one line");

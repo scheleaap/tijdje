@@ -9,7 +9,7 @@ use ratatui::{
 };
 
 use super::{
-    dialogs::{button_row, centered, render_dialog_frame},
+    dialogs::{DIALOG_CHROME_WIDTH, button_row, centered, render_dialog_frame, wrap},
     style::{
         CHOSEN_RADIO, DIALOG, DIALOG_TITLE, HIGHLIGHTED, RADIO, SELECTED, SHADOW_OFFSET, fit,
         to_u16,
@@ -24,12 +24,15 @@ use crate::{
 };
 
 const TITLE: &str = " Sync with Moco ";
+/// The table's error row after a failed comparison; the error itself shows
+/// below the table.
+const COMPARISON_FAILED: &str = "✗ Comparing with Moco failed";
 /// The dialog's width: room for a day, its times or a reason.
 const WIDTH: usize = 54;
 /// The table's height in rows: the column headers and the day rows.
 const TABLE_ROWS: usize = 1 + SHOWN_DAY_ROWS;
-/// The margin, the frame, the blank lines around the table and the buttons.
-const CHROME_ROWS: usize = 2 + 2 + 2 + 1;
+/// The margin and the frame, above and below.
+const CHROME_ROWS: usize = 2 + 2;
 /// The frames of the spinner, one per tick.
 const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 /// The width of the Tijdje and Moco columns: enough for `10h00m`.
@@ -41,35 +44,54 @@ const COLUMN_SEPARATOR: &str = " │ ";
 
 /// Draws `dialog` centered on the whole frame.
 pub(in crate::app) fn render_sync_dialog(frame: &mut Frame, dialog: &SyncDialog) {
-    let radios = radio_lines(&dialog.range, dialog.range_focused());
-    let height = to_u16(radios.len() + TABLE_ROWS + CHROME_ROWS);
     let max_width = frame.area().width.saturating_sub(SHADOW_OFFSET.0);
     let width = to_u16(WIDTH).min(max_width);
+    let inner_width = usize::from(width).saturating_sub(DIALOG_CHROME_WIDTH);
+    let lines: Vec<Line> = radio_lines(&dialog.range, dialog.range_focused())
+        .into_iter()
+        .chain([Line::raw("")])
+        .chain(table_lines(dialog, inner_width))
+        .chain(error_lines(dialog, inner_width))
+        .chain([
+            Line::raw(""),
+            Line::from(button_row(&dialog.buttons())).centered(),
+        ])
+        .collect();
+    let height = to_u16(lines.len() + CHROME_ROWS);
     let area = centered(frame.area(), width, height);
     let inner = render_dialog_frame(frame, area, TITLE.to_owned());
-
-    let mut lines = radios;
-    lines.push(Line::raw(""));
-    let mut table = table_lines(dialog, usize::from(inner.width));
-    table.resize(TABLE_ROWS, Line::raw(""));
-    lines.extend(table);
-    lines.push(Line::raw(""));
-    lines.push(Line::from(button_row(&dialog.buttons())).centered());
     frame.render_widget(Paragraph::new(lines).style(DIALOG), inner);
 }
 
-/// Returns the table's lines for `dialog`, `width` cells wide: a spinner
-/// while comparing, the error, highlighted, if it failed, "No differences"
-/// without days to show, or else the column headers and the day rows in
-/// view, the focused one in the selection colors, each with its write
-/// status once the sync started.
+/// Returns the lines of the error to show in full, wrapped to `width`
+/// cells, after a blank line; none without an error.
+fn error_lines(dialog: &SyncDialog, width: usize) -> Vec<Line<'static>> {
+    dialog.error().map_or_else(Vec::new, |error| {
+        std::iter::once(Line::raw(""))
+            .chain(wrap(&error.0, width).into_iter().map(Line::raw))
+            .collect()
+    })
+}
+
+/// Returns the table's [`TABLE_ROWS`] lines for `dialog`, `width` cells
+/// wide: a spinner while comparing, an error row, highlighted, if it failed,
+/// "No differences" without days to show, or else the column headers and
+/// the day rows in view, the focused one in the selection colors, each with
+/// its write status once the sync started.
 fn table_lines(dialog: &SyncDialog, width: usize) -> Vec<Line<'static>> {
+    let mut lines = table_content(dialog, width);
+    lines.resize(TABLE_ROWS, Line::raw(""));
+    lines
+}
+
+/// Returns the lines of the table that have content; see [`table_lines`].
+fn table_content(dialog: &SyncDialog, width: usize) -> Vec<Line<'static>> {
     match &dialog.comparison {
         Comparison::Comparing { ticks, .. } => vec![Line::raw(format!(
             "{} Comparing with Moco…",
             SPINNER[ticks % SPINNER.len()]
         ))],
-        Comparison::Failed(message) => vec![Line::styled(fit(message, width), HIGHLIGHTED)],
+        Comparison::Failed(_) => vec![Line::styled(fit(COMPARISON_FAILED, width), HIGHLIGHTED)],
         Comparison::Compared(days) if days.is_empty() => vec![Line::raw("No differences")],
         Comparison::Compared(_) => std::iter::once(header_line())
             .chain(dialog.shown_day_rows().map(|(i, day)| {
@@ -86,14 +108,15 @@ fn table_lines(dialog: &SyncDialog, width: usize) -> Vec<Line<'static>> {
 }
 
 /// Returns what follows the row of the compared day at `index` during the
-/// sync: a spinner while it is written, then ✓, or ✗ with Moco's message.
+/// sync: a spinner while it is written, then ✓ or ✗; the error itself shows
+/// below the table.
 fn status_suffix(dialog: &SyncDialog, index: usize) -> String {
     match dialog.write_status(index) {
         Some(WriteStatus::Writing(_)) => {
             format!(" {}", SPINNER[dialog.sync_ticks() % SPINNER.len()])
         }
         Some(WriteStatus::Written) => " ✓".to_owned(),
-        Some(WriteStatus::Failed(error)) => format!(" ✗ {error}"),
+        Some(WriteStatus::Failed(_)) => " ✗".to_owned(),
         Some(WriteStatus::Pending(_)) | None => String::new(),
     }
 }

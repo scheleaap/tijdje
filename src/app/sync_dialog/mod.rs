@@ -74,7 +74,7 @@ pub(super) enum Comparison {
     /// The days that need attention: sync differences and excluded days.
     Compared(Vec<ComparedDay>),
     /// Moco could not be asked, for the reason given.
-    Failed(String),
+    Failed(MocoError),
 }
 
 /// The dialog's state: the chosen sync range, the comparison, the selected
@@ -175,7 +175,7 @@ impl SyncDialog {
                     self.booked = activities.to_vec();
                     Comparison::Compared(compare_with_moco(timesheet, range, activities, today))
                 }
-                Err(error) => Comparison::Failed(error.to_string()),
+                Err(error) => Comparison::Failed(error.clone()),
             };
         }
     }

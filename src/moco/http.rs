@@ -274,7 +274,7 @@ enum FieldErrors {
 /// e.g. that the day is locked or the activity is billed.
 fn refusal(body: &mut Body) -> MocoError {
     body.read_json::<Refusal>()
-        .map(|refusal| MocoError(format!("Moco refused: {}", refusal.reason())))
+        .map(|refusal| MocoError(refusal.reason()))
         .unwrap_or_else(transport_error)
 }
 

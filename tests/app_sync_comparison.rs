@@ -315,6 +315,8 @@ fn a_range_change_moves_focus_from_synchronize_to_cancel() {
 
 const NO_NETWORK: &str = "Can't reach Moco: no network";
 
+const COMPARISON_FAILED: &str = "✗ Comparing with Moco failed";
+
 #[test]
 fn a_failed_comparison_shows_one_error_row_without_headers() {
     // Given
@@ -327,13 +329,29 @@ fn a_failed_comparison_shows_one_error_row_without_headers() {
     let buffer = buffer(&mut app);
     let rows = rows(&buffer);
     let text = rows.join("\n");
-    assert!(text.contains(NO_NETWORK), "{text}");
     assert!(!text.contains("Tijdje │"), "{text}");
     assert!(!text.contains(COMPARING), "{text}");
-    let y = u16::try_from(row_index(&rows, NO_NETWORK)).unwrap();
-    let x = column_of(&buffer, y, NO_NETWORK).unwrap();
+    let y = u16::try_from(row_index(&rows, COMPARISON_FAILED)).unwrap();
+    let x = column_of(&buffer, y, COMPARISON_FAILED).unwrap();
     assert_eq!(buffer[(x, y)].bg, Color::Red);
     assert_eq!(app.tick_rate(), TickRate::Slow);
+}
+
+#[test]
+fn a_failed_comparison_shows_its_message_below_the_table_wrapped() {
+    // Given
+    let (mut app, moco) = app_with_dialog();
+    let message = "Could not reach Moco: io: Connection refused (os error 111) while connecting";
+
+    // When
+    fail(&mut app, moco.last_request(), message);
+
+    // Then
+    let rows = rows(&buffer(&mut app));
+    let first = row_index(&rows, "Could not reach Moco:");
+    assert!(first > row_index(&rows, COMPARISON_FAILED), "{rows:#?}");
+    assert!(rows[first + 1].contains("connecting"), "{rows:#?}");
+    assert!(first < row_index(&rows, " Cancel "), "{rows:#?}");
 }
 
 #[test]

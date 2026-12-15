@@ -189,7 +189,7 @@ fn a_written_day_gets_a_check_mark_and_the_next_day_is_written() {
 }
 
 #[test]
-fn a_refused_day_gets_a_cross_with_the_message_and_the_sync_continues() {
+fn a_refused_day_gets_a_cross_and_the_sync_continues() {
     // Given
     let (mut app, moco) = syncing_app();
 
@@ -200,9 +200,10 @@ fn a_refused_day_gets_a_cross_with_the_message_and_the_sync_continues() {
     let rows = rows_of(&mut app);
     let monday = row_containing(&rows, "ma  9 nov │");
     assert!(
-        monday.contains("ma  9 nov │  2h00m │  1h00m ✗ Locked"),
+        monday.contains("ma  9 nov │  2h00m │  1h00m ✗ "),
         "{monday}"
     );
+    assert!(!monday.contains("Locked"), "{monday}");
     let writes = moco.writes();
     assert_eq!(writes.len(), 2);
     assert_eq!(
@@ -212,6 +213,44 @@ fn a_refused_day_gets_a_cross_with_the_message_and_the_sync_continues() {
             seconds: 3600
         }
     );
+}
+
+/// A refusal too long for one line of the dialog.
+const LONG_REFUSAL: &str =
+    "date: is locked, is billed; seconds: is invalid; description: is too long";
+
+#[test]
+fn the_message_of_the_selected_refused_day_shows_below_the_table_wrapped() {
+    // Given
+    let (mut app, moco) = syncing_app();
+
+    // When
+    answer(&mut app, &moco, Err(MocoError(LONG_REFUSAL.to_owned())));
+
+    // Then
+    let rows = rows_of(&mut app);
+    let first = row_index(&rows, "date: is locked, is billed;");
+    assert!(first > row_index(&rows, "do 12 nov │"), "{rows:#?}");
+    assert!(rows[first + 1].contains("is too long"), "{rows:#?}");
+    assert!(first < row_index(&rows, " Cancel "), "{rows:#?}");
+}
+
+#[test]
+fn only_the_selected_day_s_message_shows() {
+    // Given
+    let (mut app, moco) = syncing_app();
+    answer(&mut app, &moco, Err(MocoError("Locked".to_owned())));
+    answer(&mut app, &moco, Err(MocoError("Billed".to_owned())));
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::BackTab);
+
+    // When
+    press(&mut app, KeyCode::Down);
+
+    // Then
+    let text = rows_of(&mut app).join("\n");
+    assert!(text.contains("Billed"), "{text}");
+    assert!(!text.contains("Locked"), "{text}");
 }
 
 #[test]

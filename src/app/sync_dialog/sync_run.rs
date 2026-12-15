@@ -101,9 +101,8 @@ impl SyncRun {
     /// Whether the sync is over: every sync difference has been written or
     /// failed, or the sync was stopped and no day is being written.
     pub fn is_done(&self) -> bool {
-        let finished = |status: &WriteStatus| {
-            matches!(status, WriteStatus::Written | WriteStatus::Failed(_))
-        };
+        let finished =
+            |status: &WriteStatus| matches!(status, WriteStatus::Written | WriteStatus::Failed(_));
         !self.is_writing() && (self.stopped || self.statuses.iter().flatten().all(finished))
     }
 }

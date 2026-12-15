@@ -504,7 +504,7 @@ fn a_refused_write_gives_moco_s_errors_from_an_array() {
     let message = write_message(422, r#"{"errors": ["Name can't be blank"]}"#);
 
     // Then
-    assert_eq!(message, "Moco refused: Name can't be blank");
+    assert_eq!(message, "Name can't be blank");
 }
 
 #[test]
@@ -516,10 +516,7 @@ fn a_refused_write_gives_moco_s_errors_by_field() {
     );
 
     // Then
-    assert_eq!(
-        message,
-        "Moco refused: date: is locked, is billed; seconds: is invalid"
-    );
+    assert_eq!(message, "date: is locked, is billed; seconds: is invalid");
 }
 
 #[test]
@@ -528,7 +525,7 @@ fn a_refused_write_gives_moco_s_message() {
     let message = write_message(422, r#"{"message": "Invalid payload"}"#);
 
     // Then
-    assert_eq!(message, "Moco refused: Invalid payload");
+    assert_eq!(message, "Invalid payload");
 }
 
 #[test]

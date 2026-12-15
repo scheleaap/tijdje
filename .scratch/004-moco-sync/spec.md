@@ -63,7 +63,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 
 ### Errors while comparing
 
-36. As a consultant, I want a failed comparison (no network, invalid key, rate limit) to show one error row with the reason, so that I know what went wrong.
+36. As a consultant, I want a failed comparison (no network, invalid key, rate limit) to show one short error row, with the full reason wrapped below the table, so that I know what went wrong.
 37. As a consultant, I want a Retry button in place of Synchronize after a failed comparison, so that I can try again without changing the range.
 
 ### Synchronizing
@@ -73,7 +73,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 40. As a consultant, I want a day with booked time to have its first activity updated to the worked time and any further activities on the task deleted, so that Moco has exactly one activity per day.
 41. As a consultant, I want a day with no Otto worked time in Tijdje to have its activities on the task deleted, so that Tijdje stays the source of truth.
 42. As a consultant, I want no descriptions written, and existing descriptions left untouched, so that what I typed in Moco stays.
-43. As a consultant, I want each row to show a spinner while its day is synced, then ✓ or ✗ with Moco's message, so that I see progress and failures per day.
+43. As a consultant, I want each row to show a spinner while its day is synced, then ✓ or ✗, with Moco's full message for the selected row wrapped below the table, so that I see progress and failures per day.
 44. As a consultant, I want a day Moco refuses (e.g. locked or billed, 422) to show ✗ and not be retried automatically, so that the sync never loops.
 45. As a consultant, I want the range, Synchronize and Enter on the list to be locked during the sync, so that nothing changes under a running sync.
 46. As a consultant, I want Esc or Cancel during the sync to stop after the current day, with the dialog open until that day shows its ✓ or ✗, so that I can interrupt safely and see how far the sync got.
@@ -116,8 +116,8 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
   - comparing: spinner row, Synchronize disabled;
   - compared with differences: day rows, Synchronize enabled;
   - no differences: message row, Synchronize disabled;
-  - comparison failed: error row, **R**etry in place of Synchronize;
-  - syncing: per-row spinner/✓/✗, the range, Synchronize and Enter on the list locked;
+  - comparison failed: a short error row, the full error wrapped below the table, **R**etry in place of Synchronize;
+  - syncing: per-row spinner/✓/✗, the full error of the selected row wrapped below the table, the range, Synchronize and Enter on the list locked;
   - synced: Cancel becomes Close.
 - The dialog writes days in sequence, one day's writes at a time, so stopping after the current request is well-defined.
 - Enter on a day row (not during the sync) closes the dialog and selects that day, as Go to date does.

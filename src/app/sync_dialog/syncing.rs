@@ -44,6 +44,18 @@ impl SyncDialog {
         self.sync.as_ref().map_or(0, |sync| sync.ticks)
     }
 
+    /// Returns the error to show in full below the table: why the
+    /// comparison failed, or why the selected day's write failed.
+    pub fn error(&self) -> Option<&MocoError> {
+        match &self.comparison {
+            Comparison::Failed(error) => Some(error),
+            _ => match self.write_status(self.selected_row) {
+                Some(WriteStatus::Failed(error)) => Some(error),
+                _ => None,
+            },
+        }
+    }
+
     /// Returns the write status of the compared day at `index`, once the
     /// sync started; `None` for an excluded day.
     pub fn write_status(&self, index: usize) -> Option<&WriteStatus> {
