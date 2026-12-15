@@ -16,7 +16,7 @@ use tijdje::{
     app::App,
     domain::{BookedActivity, SyncRange, SyncRangeKind},
     events::{AppEvent, TickRate},
-    moco::{Moco, MocoCredentials, RequestId},
+    moco::{Moco, MocoCredentials, MocoError, RequestId},
 };
 
 const COMPARING: &str = "Comparing with Moco…";
@@ -96,7 +96,15 @@ fn activity(id: u64, date: Date, minutes: i64) -> BookedActivity {
 fn answer(app: &mut App, request: RequestId, activities: Vec<BookedActivity>) {
     app.handle_event(AppEvent::BookedActivities {
         request,
-        activities,
+        activities: Ok(activities),
+    });
+}
+
+/// Answers `request` with a failure saying `message`.
+fn fail(app: &mut App, request: RequestId, message: &str) {
+    app.handle_event(AppEvent::BookedActivities {
+        request,
+        activities: Err(MocoError(message.to_owned())),
     });
 }
 
@@ -302,4 +310,129 @@ fn a_range_change_moves_focus_from_synchronize_to_cancel() {
     let y = u16::try_from(row_index(&rows(&buffer), " Cancel ")).unwrap();
     let x = column_of(&buffer, y, " Cancel ").unwrap();
     assert_eq!(buffer[(x + 2, y)].bg, Color::Cyan);
+}
+
+const NO_NETWORK: &str = "Can't reach Moco: no network";
+
+#[test]
+fn a_failed_comparison_shows_one_error_row_without_headers() {
+    // Given
+    let (mut app, moco) = app_with_dialog();
+
+    // When
+    fail(&mut app, moco.last_request(), NO_NETWORK);
+
+    // Then
+    let buffer = buffer(&mut app);
+    let rows = rows(&buffer);
+    let text = rows.join("\n");
+    assert!(text.contains(NO_NETWORK), "{text}");
+    assert!(!text.contains("Tijdje │"), "{text}");
+    assert!(!text.contains(COMPARING), "{text}");
+    let y = u16::try_from(row_index(&rows, NO_NETWORK)).unwrap();
+    let x = column_of(&buffer, y, NO_NETWORK).unwrap();
+    assert_eq!(buffer[(x, y)].bg, Color::Red);
+    assert_eq!(app.tick_rate(), TickRate::Slow);
+}
+
+#[test]
+fn after_a_failure_retry_replaces_synchronize() {
+    // Given
+    let (mut app, moco) = app_with_dialog();
+
+    // When
+    fail(&mut app, moco.last_request(), NO_NETWORK);
+
+    // Then
+    let rows = rows(&buffer(&mut app));
+    let buttons = row_containing(&rows, " Cancel ");
+    assert!(buttons.contains(" Retry    Cancel "), "{buttons}");
+    assert!(!buttons.contains("Synchronize"), "{buttons}");
+}
+
+#[test]
+fn hotkey_s_retries_the_comparison_for_the_same_range() {
+    // Given
+    let (mut app, moco) = app_with_dialog();
+    let failed = moco.last_request();
+    fail(&mut app, failed, NO_NETWORK);
+
+    // When
+    press(&mut app, KeyCode::Char('s'));
+
+    // Then
+    let requests = moco.requests();
+    assert_eq!(requests.len(), 2);
+    assert_ne!(requests[1].0, failed);
+    assert_eq!(requests[1].1, requests[0].1);
+    let text = screen(&mut app);
+    assert!(text.contains(COMPARING), "{text}");
+    assert!(!text.contains(NO_NETWORK), "{text}");
+    assert_eq!(app.tick_rate(), TickRate::Fast);
+}
+
+#[test]
+fn enter_in_the_range_presses_retry_as_the_default_button() {
+    // Given
+    let (mut app, moco) = app_with_dialog();
+    fail(&mut app, moco.last_request(), NO_NETWORK);
+
+    // When
+    press(&mut app, KeyCode::Enter);
+
+    // Then
+    assert_eq!(moco.requests().len(), 2);
+}
+
+#[test]
+fn a_successful_retry_brings_synchronize_back() {
+    // Given: Retry pressed from its own focus
+    let (mut app, moco) = app_with_dialog();
+    fail(&mut app, moco.last_request(), NO_NETWORK);
+    press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(moco.requests().len(), 2);
+
+    // When
+    answer(&mut app, moco.last_request(), this_week());
+
+    // Then
+    let text = screen(&mut app);
+    assert!(!text.contains("Retry"), "{text}");
+    assert!(text.contains("ma  9 nov │  2h00m │  1h00m"), "{text}");
+    assert!(!synchronize_is_disabled(&mut app));
+}
+
+#[test]
+fn a_range_change_after_a_failure_starts_a_new_comparison() {
+    // Given
+    let (mut app, moco) = app_with_dialog();
+    fail(&mut app, moco.last_request(), NO_NETWORK);
+
+    // When
+    press(&mut app, KeyCode::Char('d'));
+
+    // Then
+    let requests = moco.requests();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[1].1, SyncRange::new(TODAY, SyncRangeKind::Day));
+    let text = screen(&mut app);
+    assert!(text.contains(COMPARING), "{text}");
+    assert!(!text.contains("Retry"), "{text}");
+}
+
+#[test]
+fn a_late_failure_of_an_earlier_request_is_ignored() {
+    // Given
+    let (mut app, moco) = app_with_dialog();
+    let week = moco.last_request();
+    press(&mut app, KeyCode::Char('m'));
+
+    // When
+    fail(&mut app, week, NO_NETWORK);
+
+    // Then
+    let text = screen(&mut app);
+    assert!(text.contains(COMPARING), "{text}");
+    assert!(!text.contains(NO_NETWORK), "{text}");
 }

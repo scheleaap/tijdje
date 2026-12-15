@@ -38,7 +38,7 @@ use crate::{
     clock::Clock,
     domain::{BookedActivity, Timesheet},
     events::{AppEvent, TickRate},
-    moco::{Moco, MocoCredentials, RequestId},
+    moco::{Moco, MocoCredentials, MocoError, RequestId},
     store::{self, FileSystem, LoadError},
 };
 
@@ -203,7 +203,7 @@ impl App {
             AppEvent::BookedActivities {
                 request,
                 activities,
-            } => self.show_booked(request, &activities),
+            } => self.show_booked(request, activities.as_deref()),
             AppEvent::Key(_) | AppEvent::Resize => {}
         }
         Outcome::Continue
@@ -216,9 +216,13 @@ impl App {
         }
     }
 
-    /// Hands the `activities` booked in Moco, the answer to `request`, to
-    /// the Sync dialog.
-    fn show_booked(&mut self, request: RequestId, activities: &[BookedActivity]) {
+    /// Hands the `activities` booked in Moco, or why fetching them failed,
+    /// the answer to `request`, to the Sync dialog.
+    fn show_booked(
+        &mut self,
+        request: RequestId,
+        activities: Result<&[BookedActivity], &MocoError>,
+    ) {
         let (timesheet, today) = (self.doc.timesheet(), self.today);
         if let Overlay::Sync(sync) = &mut self.overlay {
             sync.show_booked(request, activities, timesheet, today);
