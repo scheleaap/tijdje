@@ -250,6 +250,11 @@ impl App {
                         self.request_booked_activities();
                     }
                     SyncOutcome::Close => self.overlay = Overlay::None,
+                    SyncOutcome::GoTo(date) => {
+                        self.overlay = Overlay::None;
+                        let (tracking, mut cx) = self.tracking_with_context();
+                        tracking.go_to_day(date, &mut cx);
+                    }
                 }
                 Outcome::Continue
             }
