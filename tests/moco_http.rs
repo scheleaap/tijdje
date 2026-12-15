@@ -202,6 +202,42 @@ fn booked_activities_follow_the_pages_until_no_next_page_remains() {
 }
 
 #[test]
+fn a_next_page_on_another_host_is_not_fetched_and_fails() {
+    // Given
+    let server = MockServer::start();
+    let elsewhere = MockServer::start();
+    stub_session(&server);
+    server.mock(|when, then| {
+        when.method(GET).path("/activities");
+        then.status(200)
+            .header("Content-Type", "application/json")
+            .header(
+                "Link",
+                format!(
+                    r#"<{}/activities?page=2>; rel="next""#,
+                    elsewhere.base_url()
+                ),
+            )
+            .body(format!("[{}]", activity_json(1, "2026-11-02", 60)));
+    });
+    let stolen = elsewhere.mock(|when, then| {
+        when.any_request();
+        then.status(200).body("[]");
+    });
+    let day = date(2026, 11, 2);
+
+    // When
+    let result = client(&server).booked_activities(SyncRange {
+        first: day,
+        last: day,
+    });
+
+    // Then
+    stolen.assert_calls(0);
+    assert!(result.is_err(), "{result:?}");
+}
+
+#[test]
 fn a_fetch_through_the_port_posts_its_result_to_the_event_queue() {
     // Given
     let server = MockServer::start();

@@ -5,7 +5,10 @@ use std::{collections::BTreeMap, iter, thread, time::Duration};
 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use ureq::{Body, RequestBuilder, http::Response, typestate::WithoutBody};
+use ureq::{
+    Body, SendBody,
+    http::{Method, Request, Response},
+};
 
 use super::{MOCO_PROJECT_ID, MOCO_TASK_ID, MocoCredentials};
 use crate::{
@@ -136,23 +139,23 @@ impl MocoClient {
     }
 
     /// Returns the user's activities on [`MOCO_PROJECT_ID`]'s task
-    /// [`MOCO_TASK_ID`] from the first to the last day of `range`.
+    /// [`MOCO_TASK_ID`] from the first to the last day of `range`, from all
+    /// pages.
     ///
     /// # Errors
     ///
-    /// Returns why Moco could not be asked or refused to answer.
+    /// Returns why Moco could not be asked or refused to answer, also when
+    /// it points to a next page outside the base URL: that page would get
+    /// the API key.
     pub fn booked_activities(&self, range: SyncRange) -> Result<Vec<BookedActivity>, MocoError> {
-        let user: Session = self.fetch(self.get("session"))?.content;
-        let first_page = self.fetch(self.get("activities").query_pairs([
-            ("from", range.first.to_string()),
-            ("to", range.last.to_string()),
-            ("user_id", user.id.to_string()),
-            ("project_id", MOCO_PROJECT_ID.to_string()),
-            ("task_id", MOCO_TASK_ID.to_string()),
-        ]));
+        let user: Session = self.get(&self.url("session"))?.content;
+        let first_page = self.get(&self.url(&format!(
+            "activities?from={}&to={}&user_id={}&project_id={MOCO_PROJECT_ID}&task_id={MOCO_TASK_ID}",
+            range.first, range.last, user.id
+        )));
         let pages = iter::successors(Some(first_page), |page: &Result<Page<Vec<Activity>>, _>| {
             let next = page.as_ref().ok()?.next.as_deref()?;
-            Some(self.fetch(self.authorized(self.agent.get(next))))
+            Some(self.get_next_page(next))
         });
         pages
             .map(|page| page.map(|page| page.content))
@@ -178,23 +181,27 @@ impl MocoClient {
 
     /// Makes `write` with one request.
     fn write(&self, write: &ActivityWrite) -> Result<(), MocoError> {
-        let response = match *write {
-            ActivityWrite::Create { date, seconds } => self
-                .authorized(self.agent.post(self.url("activities")))
-                .send_json(NewActivity {
+        let (method, path, body) = match *write {
+            ActivityWrite::Create { date, seconds } => (
+                Method::POST,
+                "activities".to_owned(),
+                json(&NewActivity {
                     date,
                     project_id: MOCO_PROJECT_ID,
                     task_id: MOCO_TASK_ID,
                     seconds: seconds.0,
-                }),
-            ActivityWrite::Update { id, seconds } => self
-                .authorized(self.agent.put(self.url(&format!("activities/{id}"))))
-                .send_json(DurationChange { seconds: seconds.0 }),
-            ActivityWrite::Delete { id } => self
-                .authorized(self.agent.delete(self.url(&format!("activities/{id}"))))
-                .call(),
+                })?,
+            ),
+            ActivityWrite::Update { id, seconds } => (
+                Method::PUT,
+                format!("activities/{id}"),
+                json(&DurationChange { seconds: seconds.0 })?,
+            ),
+            ActivityWrite::Delete { id } => {
+                (Method::DELETE, format!("activities/{id}"), SendBody::none())
+            }
         };
-        check_status(&mut response.map_err(transport_error)?)
+        self.send(method, &self.url(&path), body).map(drop)
     }
 
     /// Returns the URL of `path`, relative to the base URL.
@@ -202,23 +209,22 @@ impl MocoClient {
         format!("{}/{path}", self.base_url)
     }
 
-    /// Returns an authorized `GET` of `path`, relative to the base URL.
-    fn get(&self, path: &str) -> RequestBuilder<WithoutBody> {
-        self.authorized(self.agent.get(self.url(path)))
+    /// Returns the next page at `url`, if it is below the base URL.
+    fn get_next_page<T: DeserializeOwned>(&self, url: &str) -> Result<Page<T>, MocoError> {
+        if url.starts_with(&self.url("")) {
+            self.get(url)
+        } else {
+            Err(MocoError(format!(
+                "Moco pointed to a next page outside {}",
+                self.base_url
+            )))
+        }
     }
 
-    /// Returns `request` with the API key.
-    fn authorized<B>(&self, request: RequestBuilder<B>) -> RequestBuilder<B> {
-        request.header("Authorization", &self.authorization)
-    }
-
-    /// Sends `request` and returns the JSON body of its response.
-    fn fetch<T: DeserializeOwned>(
-        &self,
-        request: RequestBuilder<WithoutBody>,
-    ) -> Result<Page<T>, MocoError> {
-        let mut response = request.call().map_err(transport_error)?;
-        check_status(&mut response)?;
+    /// Gets `url` and returns the JSON body of the response, with the URL
+    /// of the next page if there is one.
+    fn get<T: DeserializeOwned>(&self, url: &str) -> Result<Page<T>, MocoError> {
+        let mut response = self.send(Method::GET, url, SendBody::none())?;
         let next = response
             .headers()
             .get("Link")
@@ -227,6 +233,25 @@ impl MocoClient {
         let content = response.body_mut().read_json().map_err(transport_error)?;
         Ok(Page { content, next })
     }
+
+    /// Sends a `method` request to `url` with the API key and `body`.
+    /// Returns the response if its status is a success.
+    fn send(&self, method: Method, url: &str, body: SendBody) -> Result<Response<Body>, MocoError> {
+        let request = Request::builder()
+            .method(method)
+            .uri(url)
+            .header("Authorization", &self.authorization)
+            .body(body)
+            .map_err(|error| transport_error(error.into()))?;
+        let mut response = self.agent.run(request).map_err(transport_error)?;
+        check_status(&mut response)?;
+        Ok(response)
+    }
+}
+
+/// Returns `value` as a JSON body.
+fn json(value: &impl Serialize) -> Result<SendBody<'static>, MocoError> {
+    SendBody::from_json(value).map_err(transport_error)
 }
 
 /// Returns the error for `response`, if its status is not a success.
