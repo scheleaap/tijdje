@@ -15,7 +15,7 @@ use super::style::{
 use crate::app::{Dialog, active_input::ActiveInput, dialog::ButtonState};
 
 /// The narrowest a dialog gets, in cells.
-pub(super) const DIALOG_MIN_WIDTH: usize = 40;
+const DIALOG_MIN_WIDTH: usize = 40;
 /// Space between the dialog's edge and its frame: (columns, rows).
 const DIALOG_MARGIN: (u16, u16) = (2, 1);
 /// A button's padding on both sides plus the gap to the next button.
