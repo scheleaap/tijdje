@@ -11,5 +11,5 @@ run = [
   "cargo clippy --locked --all-targets -- -D warnings",
   "debtmap analyze src",
   # Flag src/ files over 400 lines.
-  "find src -name '*.rs' -exec wc -l {} + | grep -v ' total$' | sort -rn | awk '$1 > 400 { print \"Too long: \" $0; bad = 1 } END { exit bad }'",
+  "find src -name '*.rs' -exec wc -l {} + | grep -v ' total$' | sort -rn | awk '$1 > 400 { print \"Too long (split by responsibility; see docs/workflow.md): \" $0; bad = 1 } END { exit bad }'",
 ]
