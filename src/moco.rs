@@ -1,6 +1,7 @@
 //! The adapter to Moco, the time-tracking service that a Moco sync books
 //! worked time in: it implements the App's [`crate::app::ports::Moco`] port.
 
+mod errors;
 pub mod http;
 
 /// What Tijdje needs to reach a Moco account: from the environment
