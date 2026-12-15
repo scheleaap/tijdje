@@ -83,9 +83,9 @@ fn app_with_dialog() -> (App, FakeMoco) {
 }
 
 /// A Moco activity on `date` lasting `minutes`.
-fn activity(id: u64, date: Date, minutes: i64) -> BookedActivity {
+fn activity(date: Date, minutes: i64) -> BookedActivity {
     BookedActivity {
-        id: ActivityId(id),
+        id: ActivityId(random_id()),
         date,
         seconds: Seconds(minutes * 60),
     }
@@ -110,9 +110,9 @@ fn fail(app: &mut App, request: RequestId, message: &str) {
 /// Mon 9 Nov booked 1h, Tue 10 Nov booked 1h: Mon differs.
 fn this_week() -> Vec<BookedActivity> {
     vec![
-        activity(1, date(2026, 11, 9), 60),
-        activity(2, date(2026, 11, 10), 30),
-        activity(3, date(2026, 11, 10), 30),
+        activity(date(2026, 11, 9), 60),
+        activity(date(2026, 11, 10), 30),
+        activity(date(2026, 11, 10), 30),
     ]
 }
 
@@ -209,7 +209,7 @@ fn booked_time_that_is_not_a_whole_minute_shows_its_seconds() {
     // Given: Mon booked 1h59m59s for 2h worked
     let (mut app, moco) = app_with_dialog();
     let booked = vec![BookedActivity {
-        id: ActivityId(1),
+        id: ActivityId(random_id()),
         date: date(2026, 11, 9),
         seconds: Seconds(7199),
     }];

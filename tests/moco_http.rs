@@ -2,7 +2,11 @@
 //! the examples in Moco's OpenAPI spec (https://docs.mocoapp.com/api/docs/v1.yaml).
 //! Never against a real Moco account.
 
+mod common;
+
 use std::{iter, net::TcpListener, time::Duration};
+
+use common::random_id;
 
 use httpmock::{
     Method::{DELETE, GET, POST, PUT},
@@ -240,13 +244,14 @@ fn a_next_page_on_another_host_is_not_fetched_and_fails() {
 #[test]
 fn a_fetch_through_the_port_posts_its_result_to_the_event_queue() {
     // Given
+    let id = random_id();
     let server = MockServer::start();
     stub_session(&server);
     server.mock(|when, then| {
         when.method(GET).path("/activities");
         then.status(200)
             .header("Content-Type", "application/json")
-            .body(format!("[{}]", activity_json(42, "2026-11-11", 600)));
+            .body(format!("[{}]", activity_json(id, "2026-11-11", 600)));
     });
     let mut queue = EventQueue::new();
     let mut moco = HttpMoco::new(client(&server), queue.sender());
@@ -274,7 +279,7 @@ fn a_fetch_through_the_port_posts_its_result_to_the_event_queue() {
         Some(AppEvent::BookedActivities {
             request,
             activities: Ok(vec![BookedActivity {
-                id: ActivityId(42),
+                id: ActivityId(id),
                 date: day,
                 seconds: Seconds(600),
             }]),
@@ -564,6 +569,18 @@ fn a_refused_write_gives_moco_s_message() {
 
     // Then
     assert_eq!(message, "Invalid payload");
+}
+
+#[test]
+fn a_refused_write_with_an_unparseable_body_says_the_answer_was_unexpected() {
+    // When
+    let message = write_message(422, "<html>Unprocessable</html>");
+
+    // Then
+    assert!(
+        message.starts_with("Moco sent an unexpected answer: "),
+        "{message}"
+    );
 }
 
 #[test]

@@ -518,3 +518,10 @@ pub fn focus_day_note(app: &mut App) {
         "focus_day_note starts on From of the first period"
     );
 }
+
+/// Returns a random number, for a fixture value that doesn't matter, such
+/// as a Moco activity ID that is only passed through.
+pub fn random_id() -> u64 {
+    use std::hash::{BuildHasher, RandomState};
+    RandomState::new().hash_one(0)
+}

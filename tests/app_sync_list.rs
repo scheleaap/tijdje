@@ -49,10 +49,10 @@ fn app_with_dialog() -> (App, FakeMoco) {
 /// Answers the latest request with 1h booked on each of `days`, which then
 /// all differ from Tijdje's empty timesheet.
 fn answer_with_booked(app: &mut App, moco: &FakeMoco, days: &[Date]) {
-    let activities = (1..)
-        .zip(days)
-        .map(|(id, &date)| BookedActivity {
-            id: ActivityId(id),
+    let activities = days
+        .iter()
+        .map(|&date| BookedActivity {
+            id: ActivityId(random_id()),
             date,
             seconds: Seconds(3600),
         })
