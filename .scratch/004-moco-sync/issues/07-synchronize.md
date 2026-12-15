@@ -14,3 +14,7 @@
 - [x] Esc or Cancel during the sync stops after the current day; results that arrive after that are ignored
 - [x] When the sync ends, Cancel becomes **C**lose; no new comparison runs
 - [x] Domain tests for the reconcile rule; app tests with a fake `Moco`
+
+## Comments
+
+- 2026-12-15: Esc/Cancel during the sync must not close the dialog right away (Q43). The dialog stays open until the current day's write finishes, shows its ✓/✗, writes no further days, and then offers Close. To be fixed in the code-review round.
