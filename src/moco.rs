@@ -4,8 +4,8 @@
 mod errors;
 pub mod http;
 
-/// What Tijdje needs to reach a Moco account: from the environment
-/// variables `TIJDJE_MOCO_ACCOUNT` and `TIJDJE_MOCO_API_KEY`.
+/// What Tijdje needs to reach a Moco account: from the config file's
+/// `moco.account` and `moco.api_key` (see [`crate::config`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MocoCredentials {
     /// The account's subdomain, as in `{account}.mocoapp.com`.

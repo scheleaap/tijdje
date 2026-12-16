@@ -315,7 +315,7 @@ fn a_rejected_api_key_says_to_check_it() {
 
         // Then
         assert_eq!(
-            message, "Moco rejected the API key in TIJDJE_MOCO_API_KEY",
+            message, "Moco rejected the API key in moco.api_key",
             "status {status}"
         );
     }
@@ -589,7 +589,7 @@ fn a_write_with_a_rejected_api_key_says_to_check_it() {
     let message = write_message(401, r#"{"message": "Unauthorized"}"#);
 
     // Then
-    assert_eq!(message, "Moco rejected the API key in TIJDJE_MOCO_API_KEY");
+    assert_eq!(message, "Moco rejected the API key in moco.api_key");
 }
 
 #[test]

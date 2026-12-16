@@ -13,7 +13,7 @@ pub(super) fn check_status(response: &mut Response<Body>) -> Result<(), MocoErro
     match response.status().as_u16() {
         200..=299 => Ok(()),
         401 | 403 => Err(MocoError(
-            "Moco rejected the API key in TIJDJE_MOCO_API_KEY".to_owned(),
+            "Moco rejected the API key in moco.api_key".to_owned(),
         )),
         422 => Err(refusal(response.body_mut())),
         429 => Err(MocoError(
