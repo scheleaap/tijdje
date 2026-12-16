@@ -565,6 +565,21 @@ fn a_refused_write_gives_moco_s_errors_by_field() {
 }
 
 #[test]
+fn a_refused_write_gives_moco_s_errors_by_field_without_a_wrapper() {
+    // When
+    let message = write_message(
+        422,
+        r#"{"date":["bitte ausfüllen","ist nicht gültig"],"assignment_id":["ist nicht gültig"]}"#,
+    );
+
+    // Then
+    assert_eq!(
+        message,
+        "assignment_id: ist nicht gültig; date: bitte ausfüllen, ist nicht gültig"
+    );
+}
+
+#[test]
 fn a_refused_write_gives_moco_s_message() {
     // When
     let message = write_message(422, r#"{"message": "Invalid payload"}"#);
@@ -597,14 +612,14 @@ fn a_refused_write_with_an_unparseable_body_shows_moco_s_answer() {
 #[test]
 fn a_long_unknown_refusal_is_shortened() {
     // Given
-    let body = format!(r#"{{"detail": "{}"}}"#, "x".repeat(1000));
+    let body = format!(r#"{{"detail": {{"text": "{}"}}}}"#, "x".repeat(1000));
 
     // When
     let message = write_message(422, &body);
 
     // Then
     assert!(
-        message.starts_with(r#"Moco's answer: {"detail": "xxx"#),
+        message.starts_with(r#"Moco's answer: {"detail": {"text": "xxx"#),
         "{message}"
     );
     assert!(message.ends_with('…'), "{message}");

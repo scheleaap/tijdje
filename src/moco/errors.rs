@@ -25,12 +25,20 @@ pub(super) fn check_status(response: &mut Response<Body>) -> Result<(), MocoErro
     }
 }
 
-/// The body of a 422 response, in one of the shapes Moco documents.
+/// The body of a 422 response, in one of the shapes Moco documents or was
+/// seen to send.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Refusal {
-    Errors { errors: Errors },
-    Message { message: String },
+    Errors {
+        errors: Errors,
+    },
+    Message {
+        message: String,
+    },
+    /// Messages by field without an `errors` wrapper, as Moco answers a
+    /// create, e.g. `{"date": ["bitte ausfüllen"]}`.
+    ByField(BTreeMap<String, FieldErrors>),
 }
 
 /// Moco's validation errors: a list of messages, or messages by field.
@@ -86,13 +94,19 @@ impl Refusal {
             } => messages.join("; "),
             Self::Errors {
                 errors: Errors::ByField(fields),
-            } => fields
-                .into_iter()
-                .map(|(field, errors)| format!("{field}: {}", errors.joined()))
-                .collect::<Vec<_>>()
-                .join("; "),
+            }
+            | Self::ByField(fields) => by_field(fields),
         }
     }
+}
+
+/// Returns the messages of `fields` as one line, in field order.
+fn by_field(fields: BTreeMap<String, FieldErrors>) -> String {
+    fields
+        .into_iter()
+        .map(|(field, errors)| format!("{field}: {}", errors.joined()))
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 impl FieldErrors {
