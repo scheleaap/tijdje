@@ -39,13 +39,14 @@ impl SyncDialog {
         &self.comparison
     }
 
-    /// Returns the day rows the table shows, scrolled to keep the selected
-    /// row in view; none while comparing.
-    pub fn shown_day_rows(&self) -> Vec<ShownDayRow<'_>> {
+    /// Returns the day rows the table shows, at most `limit` of them, as on
+    /// a small terminal, scrolled to keep the selected row in view; none
+    /// while comparing.
+    pub fn shown_day_rows(&self, limit: usize) -> Vec<ShownDayRow<'_>> {
         let days = self.day_rows();
         let focused_row = (self.focus == SyncFocus::Table).then_some(self.table.selected());
         self.table
-            .shown(days.len())
+            .shown(days.len(), limit)
             .map(|index| ShownDayRow {
                 day: &days[index],
                 focused: focused_row == Some(index),

@@ -5,7 +5,7 @@ use std::ops::Range;
 
 /// The number of day rows the table shows at once, below its column
 /// headers.
-pub(in crate::app) const SHOWN_DAY_ROWS: usize = 5;
+pub(in crate::app) const SHOWN_DAY_ROWS: usize = 8;
 
 /// The selected row of the table and its scroll position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -36,8 +36,15 @@ impl DayTable {
         );
     }
 
-    /// Returns the indexes of the day rows in view, of `rows` in all.
-    pub fn shown(self, rows: usize) -> Range<usize> {
-        self.first_shown.min(rows)..(self.first_shown + SHOWN_DAY_ROWS).min(rows)
+    /// Returns the indexes of the day rows in view, of `rows` in all. When
+    /// fewer than [`SHOWN_DAY_ROWS`] fit, at most `limit` of them, still with
+    /// the selected row.
+    pub fn shown(self, rows: usize, limit: usize) -> Range<usize> {
+        let end = (self.first_shown + SHOWN_DAY_ROWS).min(rows);
+        let start = self
+            .first_shown
+            .max((self.selected + 1).saturating_sub(limit))
+            .min(end);
+        start..(start + limit).min(end)
     }
 }

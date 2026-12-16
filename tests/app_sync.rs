@@ -155,15 +155,13 @@ fn the_day_being_written_shows_a_spinner_that_animates() {
 
     // Then
     let rows = rows_of(&mut app);
-    let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(
-        monday.contains("ma  9 nov │  2h00m │     1h00m ⠙"),
-        "{monday}"
+    assert_eq!(
+        sync_table_row(&rows, "ma  9 nov │"),
+        "ma  9 nov │                        2h00m │                        1h00m ⠙ │"
     );
-    let tuesday = row_containing(&rows, "di 10 nov │");
-    assert!(
-        tuesday.contains("di 10 nov │  1h00m │       40m  "),
-        "{tuesday}"
+    assert_eq!(
+        sync_table_row(&rows, "di 10 nov │"),
+        "di 10 nov │                        1h00m │                          40m   │"
     );
 }
 
@@ -177,10 +175,10 @@ fn a_written_day_gets_a_check_mark_and_the_next_day_is_written() {
 
     // Then
     let rows = rows_of(&mut app);
-    let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(
-        monday.contains("ma  9 nov │  2h00m │     1h00m ✓"),
-        "{monday}"
+    let monday = sync_table_row(&rows, "ma  9 nov │");
+    assert_eq!(
+        monday,
+        "ma  9 nov │                        2h00m │                        1h00m ✓ │"
     );
     assert_eq!(
         moco.writes()[1].1,
@@ -204,10 +202,10 @@ fn a_refused_day_gets_a_cross_and_the_sync_continues() {
 
     // Then
     let rows = rows_of(&mut app);
-    let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(
-        monday.contains("ma  9 nov │  2h00m │     1h00m ✗ "),
-        "{monday}"
+    let monday = sync_table_row(&rows, "ma  9 nov │");
+    assert_eq!(
+        monday,
+        "ma  9 nov │                        2h00m │                        1h00m ✗ │"
     );
     assert!(!monday.contains("Locked"), "{monday}");
     let writes = moco.writes();
@@ -222,8 +220,7 @@ fn a_refused_day_gets_a_cross_and_the_sync_continues() {
 }
 
 /// A refusal too long for one line of the dialog.
-const LONG_REFUSAL: &str =
-    "date: is locked, is billed; seconds: is invalid; description: is too long";
+const LONG_REFUSAL: &str = "date: is locked, is billed; seconds: is invalid; project: is archived; description: is too long";
 
 #[test]
 fn the_message_of_the_selected_refused_day_shows_below_the_table_wrapped() {
@@ -396,4 +393,89 @@ fn when_the_sync_ends_cancel_becomes_close_without_a_new_comparison() {
     assert!(!text.contains(" Cancel "), "{text}");
     assert_eq!(moco.0.borrow().fetches.len(), 1);
     assert_eq!(app.tick_rate(), TickRate::Slow);
+}
+
+/// The app after [`syncing_app`] has written all sync differences.
+fn synced_app() -> (App, FakeMoco) {
+    let (mut app, moco) = syncing_app();
+    for _ in 0..3 {
+        answer(&mut app, &moco, Ok(()));
+    }
+    (app, moco)
+}
+
+#[test]
+fn after_the_sync_choosing_the_same_range_compares_again_and_close_becomes_cancel() {
+    // Given
+    let (mut app, moco) = synced_app();
+    let rows = rows_of(&mut app);
+    assert!(row_containing(&rows, "ma  9 nov │").contains('✓'));
+
+    // When
+    press(&mut app, KeyCode::Char('w'));
+
+    // Then
+    assert_eq!(moco.0.borrow().fetches.len(), 2);
+    let text = rows_of(&mut app).join("\n");
+    assert!(text.contains("Comparing with Moco"), "{text}");
+    assert!(!text.contains('✓'), "{text}");
+    assert!(text.contains(" Cancel "), "{text}");
+    assert!(!text.contains(" Close "), "{text}");
+}
+
+#[test]
+fn after_the_sync_a_range_change_compares_the_new_range() {
+    // Given
+    let (mut app, moco) = synced_app();
+
+    // When
+    press(&mut app, KeyCode::Up);
+
+    // Then
+    assert_eq!(moco.0.borrow().fetches.len(), 2);
+    let rows = rows_of(&mut app);
+    assert!(row_containing(&rows, "Selected day").contains("(•)"));
+}
+
+#[test]
+fn after_a_new_comparison_synchronize_syncs_again() {
+    // Given
+    let (mut app, moco) = synced_app();
+    press(&mut app, KeyCode::Char('w'));
+    app.handle_event(AppEvent::BookedActivities {
+        request: moco.last_fetch(),
+        activities: Ok(this_week()),
+    });
+
+    // When
+    press(&mut app, KeyCode::Char('s'));
+
+    // Then
+    assert_eq!(moco.writes().len(), 4);
+}
+
+#[test]
+fn before_the_sync_choosing_the_same_range_does_nothing() {
+    // Given
+    let (mut app, moco) = compared_app();
+
+    // When
+    press(&mut app, KeyCode::Char('w'));
+
+    // Then
+    assert_eq!(moco.0.borrow().fetches.len(), 1);
+    assert!(rows_of(&mut app).join("\n").contains("ma  9 nov │"));
+}
+
+#[test]
+fn during_the_sync_choosing_the_same_range_does_nothing() {
+    // Given
+    let (mut app, moco) = syncing_app();
+
+    // When
+    press(&mut app, KeyCode::Char('w'));
+
+    // Then
+    assert_eq!(moco.0.borrow().fetches.len(), 1);
+    assert!(row_containing(&rows_of(&mut app), "ma  9 nov │").contains('⠋'));
 }

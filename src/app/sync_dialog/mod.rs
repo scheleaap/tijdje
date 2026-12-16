@@ -65,8 +65,8 @@ pub(super) enum SyncOutcome {
 pub(super) struct SyncDialog {
     range: RangeChoice,
     comparison: Comparison,
-    /// The sync of the comparison's sync differences; from its start on,
-    /// the range and Synchronize are locked.
+    /// The sync of the comparison's sync differences; while it runs, the
+    /// range is locked, and Synchronize until a new comparison.
     sync: Option<SyncRun>,
     table: DayTable,
     focus: SyncFocus,
@@ -88,9 +88,10 @@ impl SyncDialog {
     }
 
     /// Starts comparing the chosen sync range with Moco as `request`;
-    /// results of earlier requests are ignored from now on.
+    /// results of earlier requests and a done sync are dropped.
     pub fn start_comparison(&mut self, request: RequestId) {
         self.comparison = Comparison::start(request, self.range.range());
+        self.sync = None;
         self.table = DayTable::default();
         self.fit_focus();
     }
@@ -143,9 +144,9 @@ impl SyncDialog {
         }
     }
 
-    /// Returns whether the range is locked: from the start of the sync on.
+    /// Returns whether the range is locked: while a sync runs.
     fn range_locked(&self) -> bool {
-        self.sync.is_some()
+        self.is_syncing()
     }
 
     /// Returns whether a sync runs: started and not done.

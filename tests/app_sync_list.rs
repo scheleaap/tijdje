@@ -9,7 +9,7 @@ use ratatui::{buffer::Buffer, crossterm::event::KeyCode, style::Color};
 use tijdje::{
     app::{
         App, AppEvent,
-        ports::{Moco, RequestId},
+        ports::{Moco, MocoError, RequestId},
     },
     domain::{ActivityId, ActivityWrite, BookedActivity, Seconds, SyncRange},
 };
@@ -33,7 +33,9 @@ impl Moco for FakeMoco {
         self.0.set(Some(request));
     }
 
-    fn write_day(&mut self, _request: RequestId, _writes: Vec<ActivityWrite>) {}
+    fn write_day(&mut self, request: RequestId, _writes: Vec<ActivityWrite>) {
+        self.0.set(Some(request));
+    }
 }
 
 /// The app with the Sync dialog open on an empty timesheet, and its fake
@@ -206,26 +208,55 @@ fn the_selection_stops_at_the_first_and_the_last_row() {
 
 #[test]
 fn the_table_scrolls_to_keep_the_selection_in_view_below_the_headers() {
-    // Given: 5 of the 10 rows fit
+    // Given: 8 of the 10 rows fit
     let mut app = app_with_focused_table_of_two_weeks();
-    assert_eq!(table_rows(&mut app).len(), 5);
+    assert_eq!(table_rows(&mut app).len(), 8);
 
     // When
-    for _ in 0..6 {
+    for _ in 0..9 {
         press(&mut app, KeyCode::Down);
     }
 
     // Then
     let shown = table_rows(&mut app);
     assert!(shown[0].starts_with("wo  4 nov │"), "{shown:#?}");
-    assert!(shown[4].starts_with("di 10 nov │"), "{shown:#?}");
-    assert_eq!(row_background(&mut app, "di 10 nov │"), Color::Cyan);
-    for _ in 0..5 {
+    assert!(shown[7].starts_with("vr 13 nov │"), "{shown:#?}");
+    assert_eq!(row_background(&mut app, "vr 13 nov │"), Color::Cyan);
+    for _ in 0..8 {
         press(&mut app, KeyCode::Up);
     }
     let shown = table_rows(&mut app);
     assert!(shown[0].starts_with("di  3 nov │"), "{shown:#?}");
-    assert!(shown[4].starts_with("ma  9 nov │"), "{shown:#?}");
+    assert!(shown[7].starts_with("do 12 nov │"), "{shown:#?}");
+}
+
+#[test]
+fn a_long_error_shrinks_the_table_to_keep_the_dialog_on_the_screen() {
+    // Given: every day refused with an error of about 5 lines
+    let mut app = app_with_focused_table_of_two_weeks();
+    let moco = FakeMoco::default();
+    app.set_moco(Box::new(moco.clone()));
+    press(&mut app, KeyCode::Char('s'));
+    let error = format!("{} the end", "is locked; ".repeat(30));
+    for _ in two_weeks() {
+        app.handle_event(AppEvent::DayWritten {
+            request: moco.last_request(),
+            result: Err(MocoError(error.clone())),
+        });
+    }
+
+    // When
+    for _ in 0..6 {
+        press(&mut app, KeyCode::Down);
+    }
+
+    // Then: fewer day rows, the selected one among them, and the error and
+    // the buttons fit
+    assert!((1..8).contains(&table_rows(&mut app).len()));
+    assert_eq!(row_background(&mut app, "di 10 nov │"), Color::Cyan);
+    let text = rows(&buffer(&mut app)).join("\n");
+    assert!(text.contains("the end"), "{text}");
+    assert!(text.contains(" Close "), "{text}");
 }
 
 #[test]

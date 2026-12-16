@@ -44,14 +44,19 @@ impl SyncDialog {
     }
 
     /// Chooses the range whose hotkey is `letter` unless the range is
-    /// locked, or else presses the button with that hotkey.
+    /// locked, or else presses the button with that hotkey. Once the sync
+    /// is done, choosing the range already chosen compares again too.
     fn use_hotkey(&mut self, letter: char) -> SyncOutcome {
+        let compare_again = self.sync_done();
         let range_change = if self.range_locked() {
             None
         } else {
             self.range.use_hotkey(letter)
         };
-        range_change.map_or_else(|| self.press_hotkey(letter), outcome_of_range_change)
+        range_change.map_or_else(
+            || self.press_hotkey(letter),
+            |changed| outcome_of_range_change(changed || compare_again),
+        )
     }
 
     /// Presses the button whose hotkey is `letter`, if any.

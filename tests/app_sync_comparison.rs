@@ -193,14 +193,13 @@ fn results_list_each_difference_below_the_headers() {
     // Then
     let rows = rows(&buffer(&mut app));
     let headers = row_index(&rows, "Day       │");
-    assert!(
-        rows[headers].contains("Day       │ Tijdje │ Moco"),
-        "{rows:#?}"
+    assert_eq!(
+        sync_table_row(&rows, "Day       │"),
+        "Day       │                       Tijdje │                         Moco   │"
     );
-    let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(
-        monday.contains("ma  9 nov │  2h00m │     1h00m"),
-        "{monday}"
+    assert_eq!(
+        sync_table_row(&rows, "ma  9 nov │"),
+        "ma  9 nov │                        2h00m │                        1h00m   │"
     );
     assert!(row_index(&rows, "ma  9 nov │") > headers);
     assert!(!rows.join("\n").contains("di 10 nov │"));
@@ -222,10 +221,9 @@ fn booked_time_that_is_not_a_whole_minute_shows_its_seconds() {
 
     // Then
     let rows = rows(&buffer(&mut app));
-    let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(
-        monday.contains("ma  9 nov │  2h00m │  1h59m59s"),
-        "{monday}"
+    assert_eq!(
+        sync_table_row(&rows, "ma  9 nov │"),
+        "ma  9 nov │                        2h00m │                     1h59m59s   │"
     );
 }
 
@@ -239,8 +237,14 @@ fn an_excluded_day_shows_its_reason_in_place_of_the_times() {
 
     // Then
     let rows = rows(&buffer(&mut app));
-    let row = row_containing(&rows, "wo 11 nov │");
-    assert!(row.contains("wo 11 nov │ Open period 0900–"), "{row}");
+    let row = sync_table_row(&rows, "wo 11 nov │");
+    assert!(row.starts_with("wo 11 nov │ Open period 0900–"), "{row}");
+    assert!(row.ends_with("   │"), "{row}");
+    assert_eq!(
+        row.matches('│').count(),
+        2,
+        "spans both time columns: {row}"
+    );
 }
 
 #[test]
@@ -316,10 +320,9 @@ fn the_comparison_uses_unsaved_changes() {
 
     // Then
     let rows = rows(&buffer(&mut app));
-    let monday = row_containing(&rows, "ma  9 nov │");
-    assert!(
-        monday.contains("ma  9 nov │     0m │     1h00m"),
-        "{monday}"
+    assert_eq!(
+        sync_table_row(&rows, "ma  9 nov │"),
+        "ma  9 nov │                           0m │                        1h00m   │"
     );
 }
 
@@ -475,7 +478,10 @@ fn a_successful_retry_brings_synchronize_back() {
     // Then
     let text = screen(&mut app);
     assert!(!text.contains("Retry"), "{text}");
-    assert!(text.contains("ma  9 nov │  2h00m │     1h00m"), "{text}");
+    assert!(
+        text.contains("ma  9 nov │                        2h00m │"),
+        "{text}"
+    );
     assert!(!synchronize_is_disabled(&mut app));
 }
 

@@ -308,6 +308,13 @@ pub fn row_containing<'a>(rows: &'a [String], text: &str) -> &'a str {
     &rows[row_index(rows, text)]
 }
 
+/// The Sync dialog's table row containing `start`, from `start` on: the
+/// table's 73 cells, then the padding and the dialog's right frame.
+pub fn sync_table_row(rows: &[String], start: &str) -> String {
+    let row = row_containing(rows, start);
+    row[row.find(start).unwrap()..].chars().take(75).collect()
+}
+
 pub fn press(app: &mut App, code: KeyCode) -> tijdje::app::Outcome {
     app.handle_key(KeyEvent::new(code, KeyModifiers::NONE))
 }
