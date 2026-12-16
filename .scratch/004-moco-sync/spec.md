@@ -58,7 +58,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 28. As a consultant, I want no headers while the list shows a spinner, an error or "No differences", so that headers only appear above day rows.
 29. As a consultant, I want days with a consistency failure or an open period listed with that reason instead of times, and left out of the sync, so that unreliable worked time never reaches Moco.
 30. As a consultant, I want "No differences" when Tijdje and Moco agree on every day of the range, with Synchronize disabled, so that I know there is nothing to do.
-31. As a consultant, I want the list to be about 5–6 rows high and scrollable, so that a whole month fits in a small dialog.
+31. As a consultant, I want the list to be about 8–9 rows high and scrollable, with its columns spread over the dialog's width, so that a month is easy to scan.
 32. As a consultant, I want to focus the list and move through it with ↑/↓, so that I can inspect each day.
 33. As a consultant, I want Tab to skip the list when it has no day rows, so that focus never lands on nothing.
 34. As a consultant, I want the selected row shown in the selection colors only while the list has focus, so that there is one visible focus.
@@ -79,6 +79,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 43. As a consultant, I want each row to show a spinner while its day is synced, then ✓ or ✗, with Moco's full message for the selected row wrapped below the table, so that I see progress and failures per day.
 44. As a consultant, I want a day Moco refuses (e.g. locked or billed, 422) to show ✗ and not be retried automatically, so that the sync never loops.
 45. As a consultant, I want the range, Synchronize and Enter on the list to be locked during the sync, so that nothing changes under a running sync.
+45a. As a consultant, I want to change the range again once the sync is done, and to re-choose the same range to compare again, so that I can check the result or sync a larger range without reopening the dialog.
 46. As a consultant, I want Esc or Cancel during the sync to stop after the current day, with the dialog open until that day shows its ✓ or ✗, so that I can interrupt safely and see how far the sync got.
 47. As a consultant, I want Cancel to become Close when the sync is done, so that the label says what happens.
 48. As a consultant, I want Esc to work like Cancel/Close at all times, so that Esc always gets me out.
@@ -114,7 +115,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 ### The Sync dialog
 
 - An app-wide overlay like the existing dialogs, in the window colors, titled "Sync with Moco".
-- Elements in screen order: the radio group (Selected **d**ay / Selected **w**eek / Selected **m**onth, week preselected), the table (about 5–6 rows, scrollable, headers "Day │ Tijdje │ Moco" only above day rows), and the buttons **S**ynchronize (default) and **C**ancel.
+- Elements in screen order: the radio group (Selected **d**ay / Selected **w**eek / Selected **m**onth, week preselected), the table (about 8–9 rows, scrollable, columns spread over the dialog's width, headers "Day │ Tijdje │ Moco" only above day rows), and the buttons **S**ynchronize (default) and **C**ancel.
 - Initial focus: the radio group.
 - States:
   - comparing: spinner row, Synchronize disabled;
@@ -122,7 +123,7 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
   - no differences: message row, Synchronize disabled;
   - comparison failed: a short error row, the full error wrapped below the table, **R**etry in place of Synchronize;
   - syncing: per-row spinner/✓/✗, the full error of the selected row wrapped below the table, the range, Synchronize and Enter on the list locked;
-  - synced: Cancel becomes Close.
+  - synced: Cancel becomes Close; the ✓/✗ rows stay until the range is chosen again (also the same range), which starts a new comparison and turns Close back into Cancel.
 - The dialog writes days in sequence, one day's writes at a time, so stopping after the current request is well-defined.
 - Enter on a day row (not during the sync) closes the dialog and selects that day, as Go to date does.
 
