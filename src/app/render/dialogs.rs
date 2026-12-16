@@ -3,24 +3,29 @@
 use ratatui::{
     Frame,
     layout::{Alignment, Margin, Rect},
-    style::Color,
+    style::{Color, Style},
     text::{Line, Span},
     widgets::{Block, Clear, Padding, Paragraph},
 };
 
 use super::style::{
-    BUTTON, DIALOG, DIALOG_TITLE, FIELD, FOCUSED_FIELD, NOTIFICATION, PANEL, SELECTED_BUTTON,
-    SHADOW_OFFSET, fit, render_shadow, to_u16,
+    BUTTON, DIALOG, DIALOG_TITLE, DISABLED_BUTTON, FIELD, FOCUSED_FIELD, NOTIFICATION, PANEL,
+    SELECTED_BUTTON, SHADOW_OFFSET, fit, render_shadow, to_u16,
 };
-use crate::app::{Dialog, active_input::ActiveInput};
+use crate::app::{
+    Dialog,
+    active_input::ActiveInput,
+    dialog::{ButtonState, ShownButton},
+};
 
+/// The narrowest a dialog gets, in cells.
 const DIALOG_MIN_WIDTH: usize = 40;
 /// Space between the dialog's edge and its frame: (columns, rows).
 const DIALOG_MARGIN: (u16, u16) = (2, 1);
 /// A button's padding on both sides plus the gap to the next button.
 const BUTTON_EXTRA_WIDTH: usize = 4;
 /// The outer margin on both sides, and the frame with its padding.
-const DIALOG_CHROME_WIDTH: usize = 2 * DIALOG_MARGIN.0 as usize + 4;
+pub(super) const DIALOG_CHROME_WIDTH: usize = 2 * DIALOG_MARGIN.0 as usize + 4;
 
 /// A dialog's input field, shown below its message.
 pub(in crate::app) struct DialogInput<'a> {
@@ -74,7 +79,7 @@ fn dialog_width<A>(screen: Rect, dialog: &Dialog<A>, title: &str) -> usize {
 }
 
 /// Returns an area of `width` by `height` centered on `screen`.
-fn centered(screen: Rect, width: u16, height: u16) -> Rect {
+pub(super) fn centered(screen: Rect, width: u16, height: u16) -> Rect {
     Rect {
         x: screen.width.saturating_sub(width) / 2,
         y: screen.height.saturating_sub(height) / 2,
@@ -85,7 +90,7 @@ fn centered(screen: Rect, width: u16, height: u16) -> Rect {
 
 /// Draws the dialog's background with a shadow over `area`, and its frame
 /// with `title` inside the margin. Returns the area inside the frame.
-fn render_dialog_frame(frame: &mut Frame, area: Rect, title: String) -> Rect {
+pub(super) fn render_dialog_frame(frame: &mut Frame, area: Rect, title: String) -> Rect {
     render_shadow(frame, area);
     frame.render_widget(Clear, area);
     frame.render_widget(Block::new().style(DIALOG), area);
@@ -125,28 +130,72 @@ fn render_dialog_input(
     Line::from(Span::styled(fit(&text, width), style))
 }
 
-/// Returns the dialog's buttons in a row, with button `selected` highlighted and
-/// each button's hotkey, its first letter, in blue.
+/// Returns the dialog's buttons in a row, with button `selected` highlighted.
 fn button_spans<A>(dialog: &Dialog<A>, selected: Option<usize>) -> Vec<Span<'static>> {
-    let mut buttons: Vec<Span> = Vec::new();
-    for (i, (label, _)) in dialog.buttons.iter().enumerate() {
-        let style = if Some(i) == selected {
-            SELECTED_BUTTON
-        } else {
-            BUTTON
-        };
-        let mut chars = label.chars();
-        let hotkey: String = chars.next().into_iter().collect();
-        if i > 0 {
-            buttons.push(Span::styled("  ", DIALOG));
-        }
-        buttons.extend([
-            Span::styled(" ", style),
-            Span::styled(hotkey, style.fg(Color::Blue)),
-            Span::styled(format!("{} ", chars.as_str()), style),
-        ]);
-    }
+    let buttons: Vec<ShownButton> = dialog
+        .buttons
+        .iter()
+        .enumerate()
+        .map(|(i, &(label, _))| ShownButton {
+            label,
+            state: if Some(i) == selected {
+                ButtonState::Selected
+            } else {
+                ButtonState::Normal
+            },
+        })
+        .collect();
+    button_row(&buttons)
+}
+
+/// Returns `buttons` in a row, 2 cells apart. An enabled button's hotkey,
+/// its first letter, is blue.
+pub(super) fn button_row(buttons: &[ShownButton]) -> Vec<Span<'static>> {
     buttons
+        .iter()
+        .enumerate()
+        .flat_map(|(i, button)| {
+            let gap = (i > 0).then(|| Span::styled("  ", DIALOG));
+            gap.into_iter().chain(button_label(*button))
+        })
+        .collect()
+}
+
+/// Returns the spans of `button`: its label with 1 cell of padding on both
+/// sides, in the colors of its state.
+fn button_label(button: ShownButton) -> Vec<Span<'static>> {
+    let (style, hotkey_style) = match button.state {
+        ButtonState::Normal => (BUTTON, BUTTON.fg(Color::Blue)),
+        ButtonState::Selected => (SELECTED_BUTTON, SELECTED_BUTTON.fg(Color::Blue)),
+        ButtonState::Disabled => (DISABLED_BUTTON, DISABLED_BUTTON),
+    };
+    std::iter::once(Span::styled(" ", style))
+        .chain(label_with_hotkey(button.label, 0, style, hotkey_style))
+        .chain([Span::styled(" ", style)])
+        .collect()
+}
+
+/// Returns `label` in `style` with its letter at `hotkey`, a character
+/// index, in `hotkey_style`.
+pub(super) fn label_with_hotkey(
+    label: &str,
+    hotkey: usize,
+    style: Style,
+    hotkey_style: Style,
+) -> [Span<'static>; 3] {
+    let start = label
+        .char_indices()
+        .nth(hotkey)
+        .map_or(label.len(), |(i, _)| i);
+    let end = label[start..]
+        .chars()
+        .next()
+        .map_or(start, |letter| start + letter.len_utf8());
+    [
+        Span::styled(label[..start].to_owned(), style),
+        Span::styled(label[start..end].to_owned(), hotkey_style),
+        Span::styled(label[end..].to_owned(), style),
+    ]
 }
 
 /// Draws a global notification: `text` centered across the screen, floating over
@@ -170,7 +219,7 @@ pub(super) fn render_notification(frame: &mut Frame, main: Rect, text: &str) {
 }
 
 /// Wraps `text` at spaces into lines of at most `width` cells.
-fn wrap(text: &str, width: usize) -> Vec<String> {
+pub(super) fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines = vec![String::new()];
     for word in text.split(' ') {
         let line = lines.last_mut().expect("starts with one line");

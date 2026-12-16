@@ -14,6 +14,7 @@ const GROUPS: [Group; 6] = [
         &[
             ("F1", "Open/close this Help window"),
             ("F2", "Tracking screen"),
+            ("F5", "Sync worked time with Moco"),
             ("Ctrl+S", "Save"),
             ("Ctrl+Q", "Quit"),
             ("Ctrl+Z/Ctrl+Y", "Undo/redo"),

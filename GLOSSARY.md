@@ -8,7 +8,10 @@ Recording the working time of a consultant, per weekday, assigned to projects.
 All recorded days, each with its periods, day note and regular expected working time. The complete time-tracking record, regardless of how it's stored or edited.
 
 **Document**:
-The contents of the open file (the timesheet, and later the projects next to it) plus what happened to them in this session: undo/redo history, changed days and unsaved changes.
+The contents of the timesheet file: the timesheet and, later, the projects. What is saved and loaded.
+
+**Session**:
+What happened to the document since it was opened: undo/redo history, changed days and unsaved changes.
 
 **Day**:
 A weekday (Monday–Friday) for which periods can be recorded.
@@ -128,3 +131,15 @@ A short message centered over the screen, shown until the next key press.
 **Dialog**:
 A window that asks for a decision or input, with buttons, e.g. Delete period, Quit, File changed, Consistency or Go to date. Global notifications and the Help window are not dialogs.
 _Avoid_: Popup
+
+**Moco sync**:
+Making the time booked in Moco for a project match Tijdje's worked time on that project, per day in a sync range, by creating, updating or deleting Moco activities; Tijdje is the source of truth.
+
+**Booked time**:
+The total duration of a day's Moco activities on a project's task.
+
+**Sync range**:
+The days a Moco sync covers: the selected day, or the weekdays of the selected week or selected month.
+
+**Sync difference**:
+A day in the sync range whose worked time on a project differs from its booked time.

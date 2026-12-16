@@ -1,5 +1,5 @@
 //! Field editor: owns the active input of the focused field, from starting
-//! to edit to accepting or rejecting it. Returns what happened; `App`
+//! to edit to accepting or rejecting it. Returns what happened; `PeriodEditing`
 //! writes an accepted value into the day and moves focus.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};

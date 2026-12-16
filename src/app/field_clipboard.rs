@@ -1,7 +1,7 @@
 //! Copying and pasting a field's text, on top of the system clipboard port.
 
+use super::ports::{Clipboard, NoClipboard};
 use super::{Field, Focus, tracking::field_editor::invalid_time_message};
-use crate::clipboard::{Clipboard, NoClipboard};
 
 const NO_CLIPBOARD: &str = "The clipboard is not available";
 const EMPTY_CLIPBOARD: &str = "The clipboard is empty";

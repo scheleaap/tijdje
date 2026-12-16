@@ -7,7 +7,7 @@ use jiff::civil::Date;
 
 use super::{
     dialog::{Anyway, Dialog, FlowAction},
-    document::Document,
+    session::Session,
 };
 use crate::{
     domain::{ConsistencyProblem, InconsistentDay, calendar},
@@ -58,37 +58,37 @@ impl CheckFlow {
 
     /// Saves once all days pass the consistency check (Ctrl+S). `App` tidies
     /// all days first.
-    pub fn request_save(&mut self, doc: &mut Document, today: Date) -> FlowOutcome {
-        match self.check_all_days(doc, today, Anyway::Save) {
+    pub fn request_save(&mut self, session: &mut Session, today: Date) -> FlowOutcome {
+        match self.check_all_days(session, today, Anyway::Save) {
             Some(dialog) => FlowOutcome::Ask(dialog),
-            None => self.save(doc, Overwrite::IfUnchanged),
+            None => self.save(session, Overwrite::IfUnchanged),
         }
     }
 
     /// Quits once all days pass the consistency check (Ctrl+Q). `App` tidies
     /// all days first.
-    pub fn request_quit(&mut self, doc: &mut Document, today: Date) -> FlowOutcome {
-        match self.check_all_days(doc, today, Anyway::Quit) {
+    pub fn request_quit(&mut self, session: &mut Session, today: Date) -> FlowOutcome {
+        match self.check_all_days(session, today, Anyway::Quit) {
             Some(dialog) => FlowOutcome::Ask(dialog),
-            None => self.quit(doc),
+            None => self.quit(session),
         }
     }
 
     /// Carries out a dialog action of this flow.
-    pub fn run_dialog_action(&mut self, action: FlowAction, doc: &mut Document) -> FlowOutcome {
+    pub fn run_dialog_action(&mut self, action: FlowAction, session: &mut Session) -> FlowOutcome {
         match action {
             FlowAction::GoToDay => match self.inconsistent_day.take() {
                 Some(inconsistent) => FlowOutcome::GoTo(inconsistent.date, inconsistent.problem),
                 None => FlowOutcome::Continue,
             },
-            FlowAction::SaveAnyway => self.save(doc, Overwrite::IfUnchanged),
-            FlowAction::QuitAnyway => self.quit(doc),
+            FlowAction::SaveAnyway => self.save(session, Overwrite::IfUnchanged),
+            FlowAction::QuitAnyway => self.quit(session),
             FlowAction::Save => {
                 self.quit_after_saving = true;
-                self.save(doc, Overwrite::IfUnchanged)
+                self.save(session, Overwrite::IfUnchanged)
             }
             FlowAction::DontSave => FlowOutcome::Quit,
-            FlowAction::Overwrite => self.save(doc, Overwrite::Always),
+            FlowAction::Overwrite => self.save(session, Overwrite::Always),
             FlowAction::Cancel => {
                 self.quit_after_saving = false;
                 FlowOutcome::Continue
@@ -101,11 +101,11 @@ impl CheckFlow {
     /// passed.
     fn check_all_days(
         &mut self,
-        doc: &Document,
+        session: &Session,
         today: Date,
         anyway: Anyway,
     ) -> Option<Dialog<FlowAction>> {
-        let inconsistent = doc.timesheet().first_inconsistent_day(today)?;
+        let inconsistent = session.timesheet().first_inconsistent_day(today)?;
         let question = format!(
             "{}: {}",
             calendar::format_dutch_short(inconsistent.date),
@@ -116,8 +116,8 @@ impl CheckFlow {
     }
 
     /// Quits, asking first whether to save unsaved changes.
-    fn quit(&self, doc: &Document) -> FlowOutcome {
-        if doc.has_unsaved_changes() {
+    fn quit(&self, session: &Session) -> FlowOutcome {
+        if session.has_unsaved_changes() {
             FlowOutcome::Ask(Dialog::save_before_quitting())
         } else {
             FlowOutcome::Quit
@@ -128,7 +128,7 @@ impl CheckFlow {
     /// overwrite it, unless `overwrite` is `Always`. The first save of a
     /// session keeps the file as it was when the application started as a
     /// backup.
-    fn save(&mut self, doc: &mut Document, overwrite: Overwrite) -> FlowOutcome {
+    fn save(&mut self, session: &mut Session, overwrite: Overwrite) -> FlowOutcome {
         let storage = &mut self.storage;
         let backup = if storage.backup_made {
             Backup::Skip
@@ -138,7 +138,7 @@ impl CheckFlow {
         match store::save(
             storage.fs.as_ref(),
             &storage.path,
-            doc.timesheet(),
+            session.document().timesheet(),
             &storage.fingerprint,
             overwrite,
             backup,
@@ -146,7 +146,7 @@ impl CheckFlow {
             Ok(fingerprint) => {
                 storage.fingerprint = fingerprint;
                 storage.backup_made = true;
-                doc.mark_saved();
+                session.mark_saved();
                 if self.quit_after_saving {
                     FlowOutcome::Quit
                 } else {

@@ -91,8 +91,8 @@ impl TrackingScreen {
         timesheet: &Timesheet,
     ) -> Option<ActiveInputText> {
         let focus = self.focus();
-        let suggestion = self.editor.project_suggestion(focus, timesheet);
-        let input = self.editor.input_mut()?;
+        let suggestion = self.editing.project_suggestion(focus, timesheet);
+        let input = self.editing.input_mut()?;
         let (x, y, width, suggestion) = match focus {
             Focus::DayNote => (
                 areas.day_note.x,

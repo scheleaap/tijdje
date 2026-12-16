@@ -3,11 +3,11 @@
 
 use jiff::civil::Date;
 
-use super::{document::Document, field_clipboard::FieldClipboard, keys::GlobalKey};
+use super::{field_clipboard::FieldClipboard, keys::GlobalKey, session::Session};
 
 /// The part of `App`'s state that a screen may use while handling a key.
 pub(super) struct ScreenContext<'a> {
-    pub doc: &'a mut Document,
+    pub session: &'a mut Session,
     pub clipboard: &'a mut FieldClipboard,
     pub today: Date,
     pub notification: &'a mut Notification,

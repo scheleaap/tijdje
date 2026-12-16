@@ -116,3 +116,34 @@ impl Sum for Minutes {
         iter.fold(Self::default(), Add::add)
     }
 }
+
+/// A signed amount of time in seconds, as Moco keeps durations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub struct Seconds(pub i64);
+
+impl Seconds {
+    /// Formats the duration as [`Minutes::format_duration`] does, like
+    /// `1h05m`, with its seconds when it is not a whole number of minutes,
+    /// like `1h05m30s`.
+    pub fn format_duration(self) -> String {
+        let sign = if self.0 < 0 { "-" } else { "" };
+        let abs = self.0.unsigned_abs();
+        let minutes = Minutes(i32::try_from(abs / 60).unwrap_or(i32::MAX)).format_duration();
+        match abs % 60 {
+            0 => format!("{sign}{minutes}"),
+            seconds => format!("{sign}{minutes}{seconds:02}s"),
+        }
+    }
+}
+
+impl From<Minutes> for Seconds {
+    fn from(minutes: Minutes) -> Self {
+        Self(i64::from(minutes.0) * 60)
+    }
+}
+
+impl Sum for Seconds {
+    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+        Self(iter.map(|seconds| seconds.0).sum())
+    }
+}

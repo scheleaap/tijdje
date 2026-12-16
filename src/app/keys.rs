@@ -79,6 +79,8 @@ pub(super) enum GlobalKey {
     Redo,
     /// F1.
     Help,
+    /// F5.
+    Sync,
 }
 
 impl GlobalKey {
@@ -92,6 +94,7 @@ impl GlobalKey {
             KeyCode::Char('y') if ctrl => Some(Self::Redo),
             KeyCode::Char('s') if ctrl => Some(Self::Save),
             KeyCode::F(1) if modifiers == Modifiers::None => Some(Self::Help),
+            KeyCode::F(5) if modifiers == Modifiers::None => Some(Self::Sync),
             // The Tracking screen is the only screen, so F2 has nothing to
             // switch to.
             _ => None,

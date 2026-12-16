@@ -258,7 +258,7 @@ impl FakeClock {
     }
 }
 
-impl tijdje::clock::Clock for FakeClock {
+impl tijdje::app::ports::Clock for FakeClock {
     fn today(&self) -> Date {
         self.0.get()
     }
@@ -306,6 +306,13 @@ pub fn symbol_column(buffer: &Buffer, row_text: &str, symbol: &str) -> u16 {
 /// The first row containing `text`, skipping the top border row with the panel titles.
 pub fn row_containing<'a>(rows: &'a [String], text: &str) -> &'a str {
     &rows[row_index(rows, text)]
+}
+
+/// The Sync dialog's table row containing `start`, from `start` on: the
+/// table's 73 cells, then the padding and the dialog's right frame.
+pub fn sync_table_row(rows: &[String], start: &str) -> String {
+    let row = row_containing(rows, start);
+    row[row.find(start).unwrap()..].chars().take(75).collect()
 }
 
 pub fn press(app: &mut App, code: KeyCode) -> tijdje::app::Outcome {
@@ -466,7 +473,7 @@ impl FakeClipboard {
     }
 }
 
-impl tijdje::clipboard::Clipboard for FakeClipboard {
+impl tijdje::app::ports::Clipboard for FakeClipboard {
     fn get_text(&mut self) -> Option<String> {
         self.text()
     }
@@ -517,4 +524,11 @@ pub fn focus_day_note(app: &mut App) {
         DAY_NOTE,
         "focus_day_note starts on From of the first period"
     );
+}
+
+/// Returns a random number, for a fixture value that doesn't matter, such
+/// as a Moco activity ID that is only passed through.
+pub fn random_id() -> u64 {
+    use std::hash::{BuildHasher, RandomState};
+    RandomState::new().hash_one(0)
 }
