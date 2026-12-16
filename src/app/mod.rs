@@ -15,6 +15,7 @@ pub mod ports;
 mod radio_group;
 mod render;
 mod screen;
+mod session;
 mod sync_controller;
 mod sync_dialog;
 mod tracking;
@@ -35,6 +36,7 @@ use keys::GlobalKey;
 pub use period_types::NonWorkingType;
 use ports::{Clipboard, Clock, Moco};
 use screen::{Notification, ScreenContext, ScreenOutcome};
+use session::Session;
 use sync_controller::{SyncController, SyncEffect};
 use tracking::TrackingScreen;
 
@@ -59,9 +61,9 @@ enum Overlay {
 }
 
 pub struct App {
-    /// The contents of the open file, with undo/redo and what changed in this
-    /// session.
-    doc: Document,
+    /// The open document, with undo/redo and what changed since it was
+    /// opened.
+    session: Session,
     /// Checking all days before saving or quitting, saving and quitting.
     flow: CheckFlow,
     clipboard: FieldClipboard,
@@ -100,7 +102,7 @@ impl App {
     fn new(timesheet: Timesheet, storage: Storage, clock: Box<dyn Clock>) -> Self {
         let today = clock.today();
         let mut app = Self {
-            doc: Document::new(timesheet),
+            session: Session::new(Document::new(timesheet)),
             flow: CheckFlow::new(storage),
             clipboard: FieldClipboard::new(),
             sync: SyncController::default(),
@@ -110,7 +112,7 @@ impl App {
             overlay: Overlay::None,
             tracking: TrackingScreen::new(today),
         };
-        app.tracking.fit_focus_to_period(app.doc.timesheet());
+        app.tracking.fit_focus_to_period(app.session.timesheet());
         app
     }
 
@@ -127,7 +129,7 @@ impl App {
     }
 
     pub fn timesheet(&self) -> &Timesheet {
-        self.doc.timesheet()
+        self.session.timesheet()
     }
 
     /// Whether the Help window is open over the Tracking screen.
@@ -159,7 +161,7 @@ impl App {
     }
 
     pub fn has_unsaved_changes(&self) -> bool {
-        self.doc.has_unsaved_changes()
+        self.session.has_unsaved_changes()
     }
 
     /// Handles a key press. Afterwards, focus is on a field the focused
@@ -167,7 +169,7 @@ impl App {
     /// part-of-day field instead of From and To.
     pub fn handle_key(&mut self, key: KeyEvent) -> Outcome {
         let outcome = self.dispatch_key(key);
-        self.tracking.fit_focus_to_period(self.doc.timesheet());
+        self.tracking.fit_focus_to_period(self.session.timesheet());
         outcome
     }
 
@@ -181,7 +183,7 @@ impl App {
             event => {
                 self.refresh_today();
                 self.sync
-                    .handle_event(event, self.doc.timesheet(), self.today);
+                    .handle_event(event, self.session.timesheet(), self.today);
                 Outcome::Continue
             }
         }
@@ -221,7 +223,7 @@ impl App {
     /// Returns the Tracking screen with the part of `App` it works in.
     fn tracking_with_context(&mut self) -> (&mut TrackingScreen, ScreenContext<'_>) {
         let cx = ScreenContext {
-            doc: &mut self.doc,
+            session: &mut self.session,
             clipboard: &mut self.clipboard,
             today: self.today,
             notification: &mut self.notification,
@@ -247,7 +249,7 @@ impl App {
     /// Closes the dialog and carries out the chosen step of the check flow.
     fn run_dialog_action(&mut self, action: FlowAction) -> Outcome {
         self.overlay = Overlay::None;
-        let outcome = self.flow.run_dialog_action(action, &mut self.doc);
+        let outcome = self.flow.run_dialog_action(action, &mut self.session);
         self.carry_out(outcome)
     }
 
@@ -256,8 +258,8 @@ impl App {
         match key {
             GlobalKey::Quit => self.check_all_days_then(CheckFlow::request_quit),
             GlobalKey::Save => self.check_all_days_then(CheckFlow::request_save),
-            GlobalKey::Undo => self.step_through_history(Document::undo, "Nothing to undo"),
-            GlobalKey::Redo => self.step_through_history(Document::redo, "Nothing to redo"),
+            GlobalKey::Undo => self.step_through_history(Session::undo, "Nothing to undo"),
+            GlobalKey::Redo => self.step_through_history(Session::redo, "Nothing to redo"),
             GlobalKey::Help => self.open_overlay(Overlay::Help(HelpWindow::default())),
             GlobalKey::Sync => {
                 let effect = self.sync.open(self.selected_day());
@@ -284,11 +286,11 @@ impl App {
     /// `Outcome::Continue`.
     fn step_through_history(
         &mut self,
-        step: fn(&mut Document) -> Option<Date>,
+        step: fn(&mut Session) -> Option<Date>,
         nothing: &str,
     ) -> Outcome {
-        match step(&mut self.doc) {
-            Some(date) => self.tracking.show_restored(date, self.doc.timesheet()),
+        match step(&mut self.session) {
+            Some(date) => self.tracking.show_restored(date, self.session.timesheet()),
             None => self.notification.show(nothing),
         }
         Outcome::Continue
@@ -299,11 +301,11 @@ impl App {
     /// what it asks for.
     fn check_all_days_then(
         &mut self,
-        step: impl FnOnce(&mut CheckFlow, &mut Document, Date) -> FlowOutcome,
+        step: impl FnOnce(&mut CheckFlow, &mut Session, Date) -> FlowOutcome,
     ) -> Outcome {
-        let moved = self.doc.tidy_all_days(self.selected_day());
+        let moved = self.session.tidy_all_days(self.selected_day());
         self.tracking.follow_moved_periods(&moved);
-        let outcome = step(&mut self.flow, &mut self.doc, self.today);
+        let outcome = step(&mut self.flow, &mut self.session, self.today);
         self.carry_out(outcome)
     }
 

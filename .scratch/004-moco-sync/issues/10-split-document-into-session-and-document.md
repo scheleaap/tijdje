@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A `Document` type holds only what is saved and loaded (the timesheet)
-- [ ] A `Session` type holds the document plus undo/redo history, changed days and unsaved changes; the App holds a `Session`
-- [ ] Names in code, docs and comments follow the glossary (Document, Session)
-- [ ] All existing tests pass; `mise run lint` passes
-- [ ] arc42 Section 5 (App's purpose) is updated if it mentions the document or undo history
+- [x] A `Document` type holds only what is saved and loaded (the timesheet)
+- [x] A `Session` type holds the document plus undo/redo history, changed days and unsaved changes; the App holds a `Session`
+- [x] Names in code, docs and comments follow the glossary (Document, Session)
+- [x] All existing tests pass; `mise run lint` passes
+- [x] arc42 Section 5 (App's purpose) is updated if it mentions the document or undo history

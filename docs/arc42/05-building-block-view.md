@@ -71,7 +71,7 @@ The domain is kept free of I/O so its rules can be tested directly. I/O is split
 
 ### App — Black-box
 
-**Purpose:** The interactive application: the selected day, focus, fields being edited, dialogs, the Help window and undo/redo history. It turns key presses into changes to the timesheet, saves through the Store, runs the Moco sync (a sync controller that owns the Sync dialog, the `Moco` port and its requests), and draws the current state. It defines the events it handles (`AppEvent`) and its ports.
+**Purpose:** The interactive application: the selected day, focus, fields being edited, dialogs, the Help window and the session (the document, the timesheet, with its undo/redo history, changed days and unsaved changes). It turns key presses into changes to the document, saves through the Store, runs the Moco sync (a sync controller that owns the Sync dialog, the `Moco` port and its requests), and draws the current state. It defines the events it handles (`AppEvent`) and its ports.
 
 | ID | Description | Type | Technology |
 |----|-------------|------|------------|

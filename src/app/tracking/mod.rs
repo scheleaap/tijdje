@@ -4,6 +4,7 @@
 
 mod day_list;
 mod dialogs;
+mod field_changes;
 pub(super) mod field_editor;
 mod field_values;
 mod layout;
@@ -17,18 +18,16 @@ use ratatui::crossterm::event::KeyEvent;
 
 use self::{
     dialogs::{DialogOutcome, ScreenDialog},
-    field_editor::{AfterAccepting, EditorOutcome, FieldEditor, FieldValue},
-    field_values::Clearing,
+    field_editor::{AfterAccepting, EditorOutcome, FieldEditor},
     navigation::FocusNavigation,
     viewport::Viewport,
 };
 use super::{
-    document::Document,
     focus::Focus,
     keys::{GlobalKey, Modifiers, PeriodDefinition, ScreenKey, TrackingKey},
     screen::{ScreenContext, ScreenOutcome},
 };
-use crate::domain::{ConsistencyProblem, Extent, PeriodType, Periods, Timesheet, calendar};
+use crate::domain::{ConsistencyProblem, Timesheet, calendar};
 
 /// The Tracking screen: the day list on the left and the selected day's
 /// periods on the right.
@@ -112,7 +111,7 @@ impl TrackingScreen {
             None if self.editor.is_editing() => {
                 let outcome = self
                     .editor
-                    .handle_key(key, self.focus(), cx.doc.timesheet());
+                    .handle_key(key, self.focus(), cx.session.timesheet());
                 self.finish_editing(outcome, cx);
                 ScreenOutcome::Continue
             }
@@ -124,7 +123,7 @@ impl TrackingScreen {
     fn handle_screen_key(&mut self, key: ScreenKey, cx: &mut ScreenContext) {
         match key {
             ScreenKey::Copy => {
-                let day = cx.doc.timesheet().day(self.selected_day());
+                let day = cx.session.timesheet().day(self.selected_day());
                 if let Err(message) = self.editor.copy(cx.clipboard, self.focus(), day) {
                     cx.notification.show(message);
                 }
@@ -160,9 +159,9 @@ impl TrackingScreen {
         }
         match definition {
             PeriodDefinition::ToggleType(period_type) => {
-                self.toggle_period_type(period, period_type, cx.doc)
+                self.toggle_period_type(period, period_type, cx)
             }
-            PeriodDefinition::SwitchExtent(extent) => self.switch_extent(period, extent, cx.doc),
+            PeriodDefinition::SwitchExtent(extent) => self.switch_extent(period, extent, cx),
         }
     }
 
@@ -177,7 +176,7 @@ impl TrackingScreen {
             }
             (None, None) => {
                 self.navigation
-                    .handle_key(key.code, Modifiers::of(key), cx.doc.timesheet());
+                    .handle_key(key.code, Modifiers::of(key), cx.session.timesheet());
                 ScreenOutcome::Continue
             }
         }
@@ -191,9 +190,9 @@ impl TrackingScreen {
             }
             TrackingKey::GoToDate => self.dialog = Some(ScreenDialog::go_to_date()),
             TrackingKey::DownOrAddPeriod => self.move_down_or_add_period(cx),
-            TrackingKey::EditOrToggle => self.edit_or_toggle_focused_field(cx.doc),
+            TrackingKey::EditOrToggle => self.edit_or_toggle_focused_field(cx),
             TrackingKey::DeletePeriod => {
-                let day = cx.doc.timesheet().day(self.selected_day());
+                let day = cx.session.timesheet().day(self.selected_day());
                 self.dialog = ScreenDialog::delete_period(day, self.focus());
             }
             TrackingKey::ClearField => self.clear_focused_field(cx),
@@ -211,7 +210,7 @@ impl TrackingScreen {
                 false
             }
             EditorOutcome::Accepted { value, then } => {
-                self.write_focused_field(value, cx.doc);
+                self.write_focused_field(value, cx);
                 self.move_after_accepting(then, cx);
                 true
             }
@@ -220,81 +219,13 @@ impl TrackingScreen {
 
     /// Moves focus after the active input was accepted.
     fn move_after_accepting(&mut self, then: AfterAccepting, cx: &mut ScreenContext) {
-        let timesheet = cx.doc.timesheet();
+        let timesheet = cx.session.timesheet();
         match then {
             AfterAccepting::Stay => {}
             AfterAccepting::Field(direction) => self.navigation.in_tab_order(direction, timesheet),
             AfterAccepting::Down => self.move_down_or_add_period(cx),
             AfterAccepting::Up => self.navigation.up(timesheet),
         }
-    }
-
-    /// Toggles a focused checkbox on Enter (not editing), or starts editing a
-    /// focused input field with its current value. Does nothing on the
-    /// part-of-day field.
-    fn edit_or_toggle_focused_field(&mut self, doc: &mut Document) {
-        let focus = self.focus();
-        match focus.checkbox() {
-            Some((period, period_type)) => self.toggle_period_type(period, period_type, doc),
-            None if focus.takes_text() => {
-                let day = doc.timesheet().day(self.selected_day());
-                self.editor.start_with(&field_values::text(day, focus));
-            }
-            None => {}
-        }
-    }
-
-    /// Checks or unchecks `period_type` on the period at `period`.
-    fn toggle_period_type(&mut self, period: usize, period_type: PeriodType, doc: &mut Document) {
-        self.edit_selected_periods(doc, |periods| {
-            periods.toggle_period_type(period, period_type)
-        });
-    }
-
-    /// Switches the period at `period` to `extent` (see
-    /// `period_ops::switch_extent`).
-    fn switch_extent(&mut self, period: usize, extent: Extent, doc: &mut Document) {
-        let focus = self.edit_selected_periods(doc, |periods| {
-            period_ops::switch_extent(periods, period, extent)
-        });
-        if let Some(focus) = focus {
-            self.navigation.set_focus(focus);
-        }
-    }
-
-    /// Empties an input field on Del (not editing), unchecks a checkbox or
-    /// switches a part of day back to from–to, as an accepted change.
-    fn clear_focused_field(&mut self, cx: &mut ScreenContext) {
-        let day = cx.doc.timesheet().day(self.selected_day());
-        match field_values::clearing(day, self.focus()) {
-            Clearing::ResetExtent(period) => self.switch_extent(period, Extent::default(), cx.doc),
-            Clearing::Uncheck(period, period_type) => {
-                self.toggle_period_type(period, period_type, cx.doc)
-            }
-            Clearing::Empty => {
-                let outcome = self.editor.accept_text(self.focus(), "");
-                self.finish_editing(outcome, cx);
-            }
-            Clearing::Nothing => {}
-        }
-    }
-
-    /// Writes an accepted value into the focused field.
-    fn write_focused_field(&mut self, value: FieldValue, doc: &mut Document) {
-        let focus = self.focus();
-        doc.edit_day(self.selected_day(), |day| {
-            field_values::write(day, focus, value)
-        });
-    }
-
-    /// Changes the selected day's periods as shown (see `Day::edit_as_shown`),
-    /// as an accepted change.
-    fn edit_selected_periods<R>(
-        &self,
-        doc: &mut Document,
-        edit: impl FnOnce(&mut Periods) -> R,
-    ) -> R {
-        doc.edit_day(self.selected_day(), |day| day.edit_as_shown(edit))
     }
 
     /// Selects the day `date` that undo or redo just put back (see
@@ -312,10 +243,10 @@ impl TrackingScreen {
     /// (not an undo step).
     fn leave_day_for(&mut self, date: Date, cx: &mut ScreenContext) {
         let selected = self.selected_day();
-        if cx.doc.was_changed(selected) {
-            let moved = cx.doc.tidy_day(selected);
+        if cx.session.was_changed(selected) {
+            let moved = cx.session.tidy_day(selected);
             self.navigation.follow_moved_periods(&moved);
-            let day = cx.doc.timesheet().day(selected);
+            let day = cx.session.timesheet().day(selected);
             if let Some(problem) = day.check(selected, cx.today) {
                 cx.notification.show(self.highlight(problem));
                 return;
@@ -353,12 +284,12 @@ impl TrackingScreen {
     /// if it can't). On the day note, which is below the last period, it
     /// does nothing.
     fn move_down_or_add_period(&mut self, cx: &mut ScreenContext) {
-        if !self.navigation.focuses_last_period(cx.doc.timesheet()) {
-            self.navigation.down_within_periods(cx.doc.timesheet());
+        if !self.navigation.focuses_last_period(cx.session.timesheet()) {
+            self.navigation.down_within_periods(cx.session.timesheet());
             return;
         }
         match cx
-            .doc
+            .session
             .edit_day(self.selected_day(), period_ops::add_after_the_last)
         {
             Ok(Some(focus)) => self.navigation.set_focus(focus),
@@ -374,18 +305,8 @@ impl TrackingScreen {
         match outcome {
             DialogOutcome::Open => self.dialog = dialog,
             DialogOutcome::Close => {}
-            DialogOutcome::DeletePeriod => self.delete_focused_period(cx.doc),
+            DialogOutcome::DeletePeriod => self.delete_focused_period(cx),
             DialogOutcome::GoTo(date) => self.go_to_day(date, cx),
-        }
-    }
-
-    /// Deletes the focused period (see `period_ops::delete`), once the
-    /// dialog asking for it was confirmed.
-    fn delete_focused_period(&mut self, doc: &mut Document) {
-        if let Focus::Period(focus) = self.focus() {
-            let focus =
-                self.edit_selected_periods(doc, |periods| period_ops::delete(periods, focus));
-            self.navigation.set_focus(focus);
         }
     }
 
