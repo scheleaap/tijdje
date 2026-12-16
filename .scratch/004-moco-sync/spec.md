@@ -19,7 +19,10 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 1. As a consultant, I want F5 to open the "Sync with Moco" dialog, so that I can sync without leaving the keyboard.
 2. As a consultant, I want the function-key bar to show "Sync" on F5, so that I can discover the feature.
 3. As a consultant, I want F5 to do nothing while an input field is in edit mode, like every other function key, so that I first finish or reject my input.
-4. As a consultant, I want F5 to show a global notification "Moco sync needs TIJDJE_MOCO_ACCOUNT and TIJDJE_MOCO_API_KEY" when either environment variable is missing, so that I know how to set it up.
+4. As a consultant, I want F5 to show a global notification "Moco sync needs moco.account and moco.api_key in <config path>" when the config file or either setting is missing, so that I know how to set it up.
+4a. As a consultant, I want my Moco account and API key in a config file at `$XDG_CONFIG_HOME/tijdje/config.yaml` (default `~/.config/tijdje/config.yaml`), so that I don't need environment variables.
+4b. As a consultant, I want Tijdje to refuse to start, with the error, when the config file exists but can't be read or parsed, so that a broken config never goes unnoticed.
+4c. As a consultant, I want Tijdje to refuse to start when the config file is accessible by group or others, telling me to `chmod 600` it, so that my API key stays private.
 5. As a consultant, I want the Help window to list "F5 — Sync worked time with Moco" in its General group, so that I can look it up.
 
 ### Choosing the sync range
@@ -98,9 +101,10 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 
 - A new port, **`Moco`**, injected into `App` like `Clock` and `Clipboard`. It is request-only: each call (fetch the booked activities for a date range; apply one day's writes) takes a request ID and returns immediately. Results arrive later as events through a new public **`App::handle_event`**.
 - The real adapter runs each request on a background thread (ADR-0004) with a blocking HTTP client (ureq) and short timeouts, and posts the result into the app's event queue.
-- Adapter details: base URL `https://{TIJDJE_MOCO_ACCOUNT}.mocoapp.com/api/v1`; header `Authorization: Token token={TIJDJE_MOCO_API_KEY}` (a user API key); the user ID from `GET /session`; activities from `GET /activities` filtered by `from`, `to`, `user_id`, `project_id` and `task_id`, following pagination; writes with `POST /activities` (`date`, `project_id`, `task_id`, `seconds`), `PUT /activities/{id}` (`seconds` only) and `DELETE /activities/{id}`.
+- Adapter details: base URL `https://{moco.account}.mocoapp.com/api/v1`; header `Authorization: Token token={moco.api_key}` (a user API key); the user ID from `GET /session`; activities from `GET /activities` filtered by `from`, `to`, `user_id`, `project_id` and `task_id`, following pagination; writes with `POST /activities` (`date`, `project_id`, `task_id`, `seconds`), `PUT /activities/{id}` (`seconds` only) and `DELETE /activities/{id}`.
 - Errors are mapped to a message per request: 401/403 (key), 422 (Moco's message, e.g. locked or billed), 429 (rate limit), network/timeout.
-- Credentials come only from the environment variables `TIJDJE_MOCO_ACCOUNT` and `TIJDJE_MOCO_API_KEY`; nothing is written to the timesheet.
+- Credentials come only from the config file (YAML): `moco.account` and `moco.api_key` in `$XDG_CONFIG_HOME/tijdje/config.yaml`, falling back to `~/.config/tijdje/config.yaml`. No environment variables; nothing is written to the timesheet.
+- A missing config file or `moco` section only disables the Moco sync (F5 shows the notification). A config file that can't be read or parsed, or whose permissions allow group or others any access (`mode & 0o077 != 0`, as ssh checks), stops Tijdje at startup with the error; for permissions: `tijdje: <path> is accessible by others; run: chmod 600 <path>`.
 
 ### Event loop (ADR-0004)
 
@@ -155,7 +159,6 @@ For now only project "Otto" is synced, always to Moco project 949153338, task 38
 - Syncing from Moco to Tijdje.
 - Automatic or scheduled syncs, and storing Moco activity IDs in the timesheet.
 - Moco rounding (the account doesn't round).
-- A config file for credentials.
 - Dialog keys in the Help window.
 - Tests against a real Moco account; Prism.
 
