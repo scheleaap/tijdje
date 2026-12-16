@@ -4,11 +4,11 @@
 
 mod day_list;
 mod dialogs;
-mod field_changes;
 pub(super) mod field_editor;
 mod field_values;
 mod layout;
 mod navigation;
+mod period_editing;
 mod period_ops;
 mod period_panel;
 mod viewport;
@@ -18,13 +18,13 @@ use ratatui::crossterm::event::KeyEvent;
 
 use self::{
     dialogs::{DialogOutcome, ScreenDialog},
-    field_editor::{AfterAccepting, EditorOutcome, FieldEditor},
     navigation::FocusNavigation,
+    period_editing::PeriodEditing,
     viewport::Viewport,
 };
 use super::{
     focus::Focus,
-    keys::{GlobalKey, Modifiers, PeriodDefinition, ScreenKey, TrackingKey},
+    keys::{GlobalKey, Modifiers, ScreenKey, TrackingKey},
     screen::{ScreenContext, ScreenOutcome},
 };
 use crate::domain::{ConsistencyProblem, Timesheet, calendar};
@@ -34,8 +34,8 @@ use crate::domain::{ConsistencyProblem, Timesheet, calendar};
 pub(super) struct TrackingScreen {
     /// The selected day; a field of the right panel always has focus.
     navigation: FocusNavigation,
-    /// The active input of the focused field, while it is being edited.
-    editor: FieldEditor,
+    /// The field editor and accepted changes to the selected day.
+    editing: PeriodEditing,
     /// How far the day list and the period panel are scrolled.
     viewport: Viewport,
     /// Periods of the selected day that failed the consistency check; cleared
@@ -50,7 +50,7 @@ impl TrackingScreen {
     pub(super) fn new(today: Date) -> Self {
         Self {
             navigation: FocusNavigation::new(calendar::start_day(today)),
-            editor: FieldEditor::default(),
+            editing: PeriodEditing::default(),
             viewport: Viewport::default(),
             highlighted: Vec::new(),
             dialog: None,
@@ -69,7 +69,7 @@ impl TrackingScreen {
 
     /// Returns whether the focused field is being edited.
     pub(super) fn is_editing(&self) -> bool {
-        self.editor.is_editing()
+        self.editing.is_editing()
     }
 
     /// Unhighlights the periods that failed the consistency check.
@@ -108,11 +108,8 @@ impl TrackingScreen {
                 self.handle_screen_key(screen_key, cx);
                 ScreenOutcome::Continue
             }
-            None if self.editor.is_editing() => {
-                let outcome = self
-                    .editor
-                    .handle_key(key, self.focus(), cx.session.timesheet());
-                self.finish_editing(outcome, cx);
+            None if self.editing.is_editing() => {
+                self.editing.handle_key(key, &mut self.navigation, cx);
                 ScreenOutcome::Continue
             }
             None => self.handle_tracking_key(key, cx),
@@ -122,46 +119,11 @@ impl TrackingScreen {
     /// Handles keys of the Tracking screen that work while editing too.
     fn handle_screen_key(&mut self, key: ScreenKey, cx: &mut ScreenContext) {
         match key {
-            ScreenKey::Copy => {
-                let day = cx.session.timesheet().day(self.selected_day());
-                if let Err(message) = self.editor.copy(cx.clipboard, self.focus(), day) {
-                    cx.notification.show(message);
-                }
-            }
-            ScreenKey::Paste => match self.editor.paste(cx.clipboard, self.focus()) {
-                Ok(outcome) => {
-                    self.finish_editing(outcome, cx);
-                }
-                Err(message) => cx.notification.show(message),
-            },
+            ScreenKey::Copy => self.editing.copy(&self.navigation, cx),
+            ScreenKey::Paste => self.editing.paste(&mut self.navigation, cx),
             ScreenKey::Define(definition) => {
-                if let Some(period) = self.focus().period() {
-                    self.define_period(period, definition, cx);
-                }
+                self.editing.define(definition, &mut self.navigation, cx)
             }
-        }
-    }
-
-    /// Changes the period at `period` as `definition` says (Alt+letter).
-    fn define_period(
-        &mut self,
-        period: usize,
-        definition: PeriodDefinition,
-        cx: &mut ScreenContext,
-    ) {
-        // Accept active input first; if that fails (an invalid time keeps the
-        // active input and notifies), the shortcut does nothing.
-        if self.editor.is_editing() {
-            let outcome = self.editor.accept(self.focus());
-            if !self.finish_editing(outcome, cx) {
-                return;
-            }
-        }
-        match definition {
-            PeriodDefinition::ToggleType(period_type) => {
-                self.toggle_period_type(period, period_type, cx)
-            }
-            PeriodDefinition::SwitchExtent(extent) => self.switch_extent(period, extent, cx),
         }
     }
 
@@ -189,42 +151,14 @@ impl TrackingScreen {
                 self.leave_day_for(day_after(self.selected_day()), cx)
             }
             TrackingKey::GoToDate => self.dialog = Some(ScreenDialog::go_to_date()),
-            TrackingKey::DownOrAddPeriod => self.move_down_or_add_period(cx),
-            TrackingKey::EditOrToggle => self.edit_or_toggle_focused_field(cx),
+            TrackingKey::DownOrAddPeriod => self.editing.down_or_add(&mut self.navigation, cx),
+            TrackingKey::EditOrToggle => self.editing.edit_or_toggle(&mut self.navigation, cx),
             TrackingKey::DeletePeriod => {
                 let day = cx.session.timesheet().day(self.selected_day());
                 self.dialog = ScreenDialog::delete_period(day, self.focus());
             }
-            TrackingKey::ClearField => self.clear_focused_field(cx),
-            TrackingKey::Type(c) => self.editor.start_typing(self.focus(), c),
-        }
-    }
-
-    /// Writes an accepted value into the focused field and moves focus, or
-    /// shows why the active input isn't valid. Returns whether it was accepted.
-    fn finish_editing(&mut self, outcome: EditorOutcome, cx: &mut ScreenContext) -> bool {
-        match outcome {
-            EditorOutcome::Editing | EditorOutcome::Rejected => false,
-            EditorOutcome::Invalid(message) => {
-                cx.notification.show(message);
-                false
-            }
-            EditorOutcome::Accepted { value, then } => {
-                self.write_focused_field(value, cx);
-                self.move_after_accepting(then, cx);
-                true
-            }
-        }
-    }
-
-    /// Moves focus after the active input was accepted.
-    fn move_after_accepting(&mut self, then: AfterAccepting, cx: &mut ScreenContext) {
-        let timesheet = cx.session.timesheet();
-        match then {
-            AfterAccepting::Stay => {}
-            AfterAccepting::Field(direction) => self.navigation.in_tab_order(direction, timesheet),
-            AfterAccepting::Down => self.move_down_or_add_period(cx),
-            AfterAccepting::Up => self.navigation.up(timesheet),
+            TrackingKey::ClearField => self.editing.clear(&mut self.navigation, cx),
+            TrackingKey::Type(c) => self.editing.start_typing(&self.navigation, c),
         }
     }
 
@@ -279,25 +213,6 @@ impl TrackingScreen {
         }
     }
 
-    /// Moves down like ↓ on Ctrl+Enter, except in the last period, where it
-    /// adds a period after it (see `period_ops::add_after_the_last`; notifies
-    /// if it can't). On the day note, which is below the last period, it
-    /// does nothing.
-    fn move_down_or_add_period(&mut self, cx: &mut ScreenContext) {
-        if !self.navigation.focuses_last_period(cx.session.timesheet()) {
-            self.navigation.down_within_periods(cx.session.timesheet());
-            return;
-        }
-        match cx
-            .session
-            .edit_day(self.selected_day(), period_ops::add_after_the_last)
-        {
-            Ok(Some(focus)) => self.navigation.set_focus(focus),
-            Ok(None) => {}
-            Err(text) => cx.notification.show(text),
-        }
-    }
-
     /// Closes the screen's dialog unless it stays open, and carries out what
     /// was chosen in it.
     fn finish_dialog(&mut self, outcome: DialogOutcome, cx: &mut ScreenContext) {
@@ -305,7 +220,7 @@ impl TrackingScreen {
         match outcome {
             DialogOutcome::Open => self.dialog = dialog,
             DialogOutcome::Close => {}
-            DialogOutcome::DeletePeriod => self.delete_focused_period(cx),
+            DialogOutcome::DeletePeriod => self.editing.delete_focused(&mut self.navigation, cx),
             DialogOutcome::GoTo(date) => self.go_to_day(date, cx),
         }
     }
