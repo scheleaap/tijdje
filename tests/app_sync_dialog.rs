@@ -1,5 +1,7 @@
 mod common;
 
+use std::path::Path;
+
 use common::*;
 use jiff::civil::date;
 use ratatui::{
@@ -114,6 +116,7 @@ fn f5_does_nothing_while_an_input_field_is_in_edit_mode() {
 fn f5_without_moco_credentials_says_which_are_needed() {
     // Given
     let mut app = app_with(SAMPLE, date(2026, 11, 13));
+    app.set_moco_config_path(Path::new("/c/config.yaml"));
 
     // When
     press(&mut app, KeyCode::F(5));
@@ -121,7 +124,7 @@ fn f5_without_moco_credentials_says_which_are_needed() {
     // Then
     let text = screen(&mut app);
     assert!(
-        text.contains("Moco sync needs TIJDJE_MOCO_ACCOUNT and TIJDJE_MOCO_API_KEY"),
+        text.contains("Moco sync needs moco.account and moco.api_key in /c/config.yaml"),
         "{text}"
     );
     assert!(!text.contains(TITLE), "{text}");

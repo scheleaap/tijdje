@@ -2,6 +2,7 @@ pub mod app;
 pub mod cli;
 pub mod clipboard;
 pub mod clock;
+pub mod config;
 pub mod domain;
 pub mod events;
 pub mod moco;

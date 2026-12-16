@@ -5,11 +5,9 @@ use tijdje::{
     cli::{self, Invocation},
     clipboard::SystemClipboard,
     clock::SystemClock,
+    config,
     events::{self, EventQueue, Received},
-    moco::{
-        MocoCredentials,
-        http::{HttpMoco, MocoClient},
-    },
+    moco::http::{HttpMoco, MocoClient},
     store::RealFileSystem,
     terminal, wide_symbols,
 };
@@ -19,18 +17,9 @@ fn default_timesheet_path() -> PathBuf {
     cli::default_timesheet_path(&home)
 }
 
-/// Returns the Moco credentials from the environment, if both variables are
-/// set and not empty.
-fn moco_credentials() -> Option<MocoCredentials> {
-    let var = |name| {
-        env::var(name)
-            .ok()
-            .filter(|value: &String| !value.is_empty())
-    };
-    Some(MocoCredentials {
-        account: var("TIJDJE_MOCO_ACCOUNT")?,
-        api_key: var("TIJDJE_MOCO_API_KEY")?,
-    })
+fn config_path() -> PathBuf {
+    let home = env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    config::path(env::var_os("XDG_CONFIG_HOME").as_deref(), &home)
 }
 
 fn main() -> ExitCode {
@@ -47,6 +36,14 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("tijdje: {e}\nTry 'tijdje --help' for more information.");
             return ExitCode::from(2);
+        }
+    };
+    let config_path = config_path();
+    let moco_credentials = match config::load_moco_credentials(&config_path) {
+        Ok(credentials) => credentials,
+        Err(e) => {
+            eprintln!("tijdje: {e}");
+            return ExitCode::FAILURE;
         }
     };
     if let Err(e) = terminal::check_keyboard_protocol() {
@@ -66,7 +63,8 @@ fn main() -> ExitCode {
     };
     let mut queue = EventQueue::new();
     app.set_clipboard(Box::new(SystemClipboard::new()));
-    if let Some(credentials) = moco_credentials() {
+    app.set_moco_config_path(&config_path);
+    if let Some(credentials) = moco_credentials {
         app.set_moco(Box::new(HttpMoco::new(
             MocoClient::new(&credentials),
             queue.sender(),

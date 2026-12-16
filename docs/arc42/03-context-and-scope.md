@@ -35,4 +35,4 @@ Only IF-02 uses a technology that is not obvious from the business context.
 
 | Interface ID | Technology | Protocol | Format | Endpoint / Port | Authentication |
 |--------------|------------|----------|--------|-----------------|----------------|
-| IF-02 | Moco REST API v1 | HTTPS | JSON | `https://{account}.mocoapp.com/api/v1` | User API key from the environment variables `TIJDJE_MOCO_ACCOUNT` and `TIJDJE_MOCO_API_KEY` |
+| IF-02 | Moco REST API v1 | HTTPS | JSON | `https://{account}.mocoapp.com/api/v1` | User API key and account from `moco.api_key` and `moco.account` in the config file `$XDG_CONFIG_HOME/tijdje/config.yaml` (default `~/.config/tijdje/config.yaml`, mode `600`) |

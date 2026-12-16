@@ -3,6 +3,8 @@
 //! `App` routes keys, ticks and Moco's answers to it and carries out what it
 //! asks for.
 
+use std::path::{Path, PathBuf};
+
 use jiff::civil::Date;
 use ratatui::crossterm::event::KeyEvent;
 
@@ -13,17 +15,13 @@ use super::{
 };
 use crate::domain::Timesheet;
 
-/// What F5 shows instead of the Sync dialog without Moco credentials.
-const MISSING_MOCO_CREDENTIALS: &str =
-    "Moco sync needs TIJDJE_MOCO_ACCOUNT and TIJDJE_MOCO_API_KEY";
-
 /// What `App` must do after the Sync controller opened or handled a key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum SyncEffect {
     /// Nothing.
     None,
     /// Show this notification.
-    Notify(&'static str),
+    Notify(String),
     /// Select this day in the day list.
     GoTo(Date),
 }
@@ -36,12 +34,20 @@ pub(super) struct SyncController {
     last_request: RequestId,
     /// The Sync dialog, while it is open.
     dialog: Option<SyncDialog>,
+    /// The config file the Moco credentials come from, for F5 to name
+    /// without them.
+    config_path: Option<PathBuf>,
 }
 
 impl SyncController {
     /// Sends requests to Moco to `moco`.
     pub fn set_moco(&mut self, moco: Box<dyn Moco>) {
         self.moco = Some(moco);
+    }
+
+    /// Names `path` as where the Moco credentials come from.
+    pub fn set_config_path(&mut self, path: &Path) {
+        self.config_path = Some(path.to_owned());
     }
 
     /// Returns the Sync dialog, if it is open.
@@ -67,12 +73,21 @@ impl SyncController {
     /// say which credentials it needs without a `Moco`.
     pub fn open(&mut self, selected: Date) -> SyncEffect {
         if self.moco.is_none() {
-            return SyncEffect::Notify(MISSING_MOCO_CREDENTIALS);
+            return SyncEffect::Notify(self.missing_credentials_notice());
         }
         let request = self.next_request();
         self.dialog = Some(SyncDialog::new(selected, request));
         self.request_booked_activities();
         SyncEffect::None
+    }
+
+    /// What F5 shows instead of the Sync dialog without Moco credentials.
+    fn missing_credentials_notice(&self) -> String {
+        let place = self.config_path.as_ref().map_or_else(
+            || "the config file".to_owned(),
+            |path| path.display().to_string(),
+        );
+        format!("Moco sync needs moco.account and moco.api_key in {place}")
     }
 
     /// Hands `key` to the Sync dialog and carries out what it asks for.

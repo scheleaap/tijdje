@@ -20,7 +20,7 @@ mod sync_controller;
 mod sync_dialog;
 mod tracking;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use jiff::civil::Date;
 use ratatui::crossterm::event::KeyEvent;
@@ -146,6 +146,12 @@ impl App {
     /// credentials to reach Moco are missing.
     pub fn set_moco(&mut self, moco: Box<dyn Moco>) {
         self.sync.set_moco(moco);
+    }
+
+    /// Names `path` as the config file the Moco credentials come from, for
+    /// F5 to say where they are missing.
+    pub fn set_moco_config_path(&mut self, path: &Path) {
+        self.sync.set_config_path(path);
     }
 
     /// Returns how often the event queue must tick: fast while a spinner

@@ -56,7 +56,7 @@ The domain is kept free of I/O so its rules can be tested directly. I/O is split
 
 ### Entry point — Black-box
 
-**Purpose:** Starts the application and is its composition root: the only block that knows the concrete adapters. It handles `--help` and `--version`, checks that the terminal supports the Kitty keyboard protocol, opens the timesheet, builds the adapters (file system, clipboard, clock, and the Moco client when its credentials are set) and injects them into the App, and runs the event loop: draw a frame, take the next event from the event queue (a key, a tick or a Moco result) and pass it to the App, until the App says to quit. Ticks come every minute, to notice a new day, or faster while the App animates a spinner.
+**Purpose:** Starts the application and is its composition root: the only block that knows the concrete adapters. It handles `--help` and `--version`, reads the Moco credentials from the config file (`$XDG_CONFIG_HOME/tijdje/config.yaml`; it refuses to start when the file can't be read or parsed, or is accessible by others), checks that the terminal supports the Kitty keyboard protocol, opens the timesheet, builds the adapters (file system, clipboard, clock, and the Moco client when the config file has its credentials) and injects them into the App, and runs the event loop: draw a frame, take the next event from the event queue (a key, a tick or a Moco result) and pass it to the App, until the App says to quit. Ticks come every minute, to notice a new day, or faster while the App animates a spinner.
 
 | ID | Description | Type | Technology |
 |----|-------------|------|------------|
@@ -64,10 +64,11 @@ The domain is kept free of I/O so its rules can be tested directly. I/O is split
 | — | Opening the timesheet, handling keys and drawing the screens | Required | Rust functions |
 | — | Terminal setup, restore and drawing | Required | Rust functions |
 | — | The real file system, clipboard and clock | Required | Rust types |
+| — | The config file with the Moco credentials | Required | YAML file |
 | — | Events to handle | Required | Event queue |
 | — | The Moco client | Required | Rust types |
 
-**Source location:** `src/main.rs`, `src/cli.rs`
+**Source location:** `src/main.rs`, `src/cli.rs`, `src/config.rs`
 
 ### App — Black-box
 

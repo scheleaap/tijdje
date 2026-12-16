@@ -42,6 +42,20 @@ Explanation:
 * *Ctrl+PgUp/PgDn:* Ghostty: switch tabs; Tijdje: select day one week earlier/later
 * *Alt+1..3:* Ghostty: switch tabs; Tijde: set period to part of day.
 
+## Configuration
+
+The Moco sync (F5) needs a Moco account and API key in `$XDG_CONFIG_HOME/tijdje/config.yaml` (by default `~/.config/tijdje/config.yaml`):
+
+```yaml
+moco:
+  account: mycompany  # as in mycompany.mocoapp.com
+  api_key: 0123456789abcdef
+```
+
+The file holds the API key, so only you may access it: run `chmod 600 ~/.config/tijdje/config.yaml`.
+Tijdje refuses to start when the group or others have any permission on it, or when it can't be read or parsed.
+Without the file or its settings, Tijdje starts, but without the Moco sync.
+
 ## License
 
 See [LICENSE](LICENSE).
