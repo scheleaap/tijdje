@@ -188,21 +188,19 @@ impl MocoClient {
             ActivityWrite::Create { date, seconds } => (
                 Method::POST,
                 "activities".to_owned(),
-                json(&NewActivity {
+                Some(json(&NewActivity {
                     date,
                     project_id: MOCO_PROJECT_ID,
                     task_id: MOCO_TASK_ID,
                     seconds: seconds.0,
-                })?,
+                })?),
             ),
             ActivityWrite::Update { id, seconds } => (
                 Method::PUT,
                 format!("activities/{id}"),
-                json(&DurationChange { seconds: seconds.0 })?,
+                Some(json(&DurationChange { seconds: seconds.0 })?),
             ),
-            ActivityWrite::Delete { id } => {
-                (Method::DELETE, format!("activities/{id}"), SendBody::none())
-            }
+            ActivityWrite::Delete { id } => (Method::DELETE, format!("activities/{id}"), None),
         };
         self.send(method, &self.url(&path), body).map(drop)
     }
@@ -227,7 +225,7 @@ impl MocoClient {
     /// Gets `url` and returns the JSON body of the response, with the URL
     /// of the next page if there is one.
     fn get<T: DeserializeOwned>(&self, url: &str) -> Result<Page<T>, MocoError> {
-        let mut response = self.send(Method::GET, url, SendBody::none())?;
+        let mut response = self.send(Method::GET, url, None)?;
         let next = response
             .headers()
             .get("Link")
@@ -237,15 +235,27 @@ impl MocoClient {
         Ok(Page { content, next })
     }
 
-    /// Sends a `method` request to `url` with the API key and `body`.
-    /// Returns the response if its status is a success.
-    fn send(&self, method: Method, url: &str, body: SendBody) -> Result<Response<Body>, MocoError> {
-        let request = Request::builder()
+    /// Sends a `method` request to `url` with the API key and the JSON
+    /// `body`, if any. Returns the response if its status is a success.
+    /// Moco ignores a body without `Content-Type: application/json`, and
+    /// ureq's `Agent::run` doesn't set it, so it is set here.
+    fn send(
+        &self,
+        method: Method,
+        url: &str,
+        body: Option<SendBody<'static>>,
+    ) -> Result<Response<Body>, MocoError> {
+        let builder = Request::builder()
             .method(method)
             .uri(url)
-            .header("Authorization", &self.authorization)
-            .body(body)
-            .map_err(|error| transport_error(error.into()))?;
+            .header("Authorization", &self.authorization);
+        let request = match body {
+            Some(json) => builder
+                .header("Content-Type", "application/json")
+                .body(json),
+            None => builder.body(SendBody::none()),
+        }
+        .map_err(|error| transport_error(error.into()))?;
         let mut response = self.agent.run(request).map_err(transport_error)?;
         check_status(&mut response)?;
         Ok(response)

@@ -432,6 +432,7 @@ fn a_create_posts_the_date_project_task_and_seconds_without_a_description() {
         when.method(POST)
             .path("/activities")
             .header("Authorization", format!("Token token={API_KEY}"))
+            .header("Content-Type", "application/json")
             .json_body_obj(&CreateBody {
                 date: "2026-11-11",
                 project_id: MOCO_PROJECT_ID,
@@ -468,6 +469,7 @@ fn an_update_puts_only_the_seconds_and_the_deletes_follow_in_order() {
         when.method(PUT)
             .path("/activities/7770001")
             .header("Authorization", format!("Token token={API_KEY}"))
+            .header("Content-Type", "application/json")
             .json_body_obj(&UpdateBody { seconds: 27_000 });
         then.status(200)
             .header("Content-Type", "application/json")
