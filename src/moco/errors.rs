@@ -49,12 +49,30 @@ enum FieldErrors {
     Many(Vec<String>),
 }
 
+/// The most characters of an answer in an unknown shape that are shown.
+const MAX_ANSWER_CHARS: usize = 300;
+
 /// Returns the error for a 422 response with `body`: Moco's own message,
-/// e.g. that the day is locked or the activity is billed.
+/// e.g. that the day is locked or the activity is billed. An answer in a
+/// shape Moco doesn't document is shown as it is, shortened, so Moco's
+/// reason is never lost.
 fn refusal(body: &mut Body) -> MocoError {
-    body.read_json::<Refusal>()
-        .map(|refusal| MocoError(refusal.reason()))
+    body.read_to_string()
+        .map(|text| {
+            MocoError(serde_json::from_str::<Refusal>(&text).map_or_else(
+                |_| format!("Moco's answer: {}", shortened(text.trim())),
+                Refusal::reason,
+            ))
+        })
         .unwrap_or_else(transport_error)
+}
+
+/// Returns `text`, cut with `…` after [`MAX_ANSWER_CHARS`] characters.
+fn shortened(text: &str) -> String {
+    match text.char_indices().nth(MAX_ANSWER_CHARS) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text.to_owned(),
+    }
 }
 
 impl Refusal {

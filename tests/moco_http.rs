@@ -572,15 +572,41 @@ fn a_refused_write_gives_moco_s_message() {
 }
 
 #[test]
-fn a_refused_write_with_an_unparseable_body_says_the_answer_was_unexpected() {
+fn a_refused_write_in_an_unknown_shape_shows_moco_s_answer() {
+    // Given
+    let body = r#"{"errors": {"base": [{"error": "task is locked"}]}}"#;
+
+    // When
+    let message = write_message(422, body);
+
+    // Then
+    assert_eq!(message, format!("Moco's answer: {body}"));
+}
+
+#[test]
+fn a_refused_write_with_an_unparseable_body_shows_moco_s_answer() {
     // When
     let message = write_message(422, "<html>Unprocessable</html>");
 
     // Then
+    assert_eq!(message, "Moco's answer: <html>Unprocessable</html>");
+}
+
+#[test]
+fn a_long_unknown_refusal_is_shortened() {
+    // Given
+    let body = format!(r#"{{"detail": "{}"}}"#, "x".repeat(1000));
+
+    // When
+    let message = write_message(422, &body);
+
+    // Then
     assert!(
-        message.starts_with("Moco sent an unexpected answer: "),
+        message.starts_with(r#"Moco's answer: {"detail": "xxx"#),
         "{message}"
     );
+    assert!(message.ends_with('…'), "{message}");
+    assert!(message.chars().count() < 400, "{message}");
 }
 
 #[test]
